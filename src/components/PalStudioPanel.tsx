@@ -251,7 +251,7 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fals
                 </button>
               ))}
             </div>
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="grid grid-cols-9 gap-1 pt-1">
               {FILAMENT_COLORS.map((c) => (
                 <button
                   key={c.hex}

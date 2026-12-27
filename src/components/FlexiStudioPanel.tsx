@@ -254,7 +254,7 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fa
               <span className="text-[10px] font-extrabold uppercase text-slate-500">
                 Body Color
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-9 gap-1">
                 {FILAMENT_COLORS.map((c) => (
                   <button
                     key={c.hex}
@@ -276,7 +276,7 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fa
               <span className="text-[10px] font-extrabold uppercase text-slate-500">
                 Accent Color (Eyes / Spikes / Fins)
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-9 gap-1">
                 {FILAMENT_COLORS.map((c) => (
                   <button
                     key={c.hex}

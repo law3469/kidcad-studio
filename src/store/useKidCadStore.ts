@@ -346,12 +346,45 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   setMode: (mode) => {
     const s = get();
     if (s.soundEnabled) sfx.click();
+    const isSpecialized = (m: CreatorMode) =>
+      m === 'sketch' || m === 'bead' || m === 'pal' || m === 'flexi';
+    const onlyStudioObjects = s.objects.every(
+      (o) => o.kind === 'sketch' || o.kind === 'bead' || o.kind === 'pal' || o.kind === 'flexi'
+    );
+
+    if (isSpecialized(mode) && mode !== s.mode && (s.objects.length === 0 || onlyStudioObjects)) {
+      const titleMap: Record<string, string> = {
+        sketch: 'My Keychain',
+        bead: 'My Letter Beads',
+        pal: 'My Printer Pal',
+        flexi: `Flexi ${s.flexiConfig.creature[0].toUpperCase()}${s.flexiConfig.creature.slice(1)}`,
+      };
+      set({
+        mode,
+        selectedIds: [],
+        objects: [],
+        activeProjectTitle: titleMap[mode] ?? s.activeProjectTitle,
+      });
+      if (mode === 'sketch') get().syncSketchToScene();
+      if (mode === 'bead') get().syncBeadToScene();
+      if (mode === 'pal') get().syncPalToScene();
+      if (mode === 'flexi') get().syncFlexiToScene();
+      return;
+    }
+
     set({ mode, selectedIds: [] });
     if (mode === 'sketch') {
       const hasSketch = get().objects.some((o) => o.kind === 'sketch');
-      if (!hasSketch) {
-        get().syncSketchToScene();
-      }
+      if (!hasSketch) get().syncSketchToScene();
+    } else if (mode === 'bead') {
+      const hasBead = get().objects.some((o) => o.kind === 'bead');
+      if (!hasBead) get().syncBeadToScene();
+    } else if (mode === 'pal') {
+      const hasPal = get().objects.some((o) => o.kind === 'pal');
+      if (!hasPal) get().syncPalToScene();
+    } else if (mode === 'flexi') {
+      const hasFlexi = get().objects.some((o) => o.kind === 'flexi');
+      if (!hasFlexi) get().syncFlexiToScene();
     }
   },
 

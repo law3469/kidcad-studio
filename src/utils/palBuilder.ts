@@ -508,7 +508,8 @@ export function buildPalColoredParts(config: PalConfig): PalColoredPart[] {
     if (faceGeo) {
       const fFlat = faceGeo.clone();
       fFlat.rotateX(-Math.PI / 2);
-      fFlat.translate(6, dims.headD - 0.4, 0);
+      // hFlat spans Y=[0..dims.headD] after seatOnY0; faceGeo was at +headD/2-0.1 in Z -> becomes +Y after rotateX(-PI/2)
+      fFlat.translate(6, dims.headD / 2, 0);
       out.push({ geometry: fFlat, color: config.colors.face.toUpperCase(), slot: 'face' });
     }
 

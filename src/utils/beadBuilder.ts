@@ -99,7 +99,7 @@ export function buildBeadColoredParts(bead: BeadConfig): ColoredGeometryPart[] {
   const depth = bead.thickness;
   const holeR = Math.max(1.0, Math.min(r * 0.32, bead.holeDiameter / 2));
   // Place cord hole cleanly near top edge of bead (toward -Z)
-  const holeOffsetY = r * 0.56;
+  const holeOffsetY = bead.shape === 'heart' ? r * 0.44 : r * 0.62;
 
   const byColor = new Map<string, THREE.BufferGeometry[]>();
   const push = (color: string, geo: THREE.BufferGeometry) => {
@@ -136,9 +136,19 @@ export function buildBeadColoredParts(bead: BeadConfig): ColoredGeometryPart[] {
     );
     bodyGeo.rotateX(-Math.PI / 2);
 
-    // Face art position (centered slightly lower than cord hole)
-    const artZ = r * 0.14;
-    const artWidth = bead.beadSize * 0.48;
+    // Face art position (centered cleanly below the cord hole)
+    const artZ = bead.shape === 'heart' ? r * 0.24 : r * 0.18;
+    const shapeArtFactor =
+      bead.shape === 'heart'
+        ? 0.34
+        : bead.shape === 'star'
+        ? 0.32
+        : bead.shape === 'cube'
+        ? 0.44
+        : 0.38;
+    const artWidth = bead.beadSize * shapeArtFactor;
+    const stampRadius =
+      bead.shape === 'heart' ? r * 0.28 : bead.shape === 'star' ? r * 0.26 : r * 0.34;
 
     if (bead.faceStyle === 'carved') {
       // Real CSG recessed letter pocket on top face!
@@ -161,7 +171,7 @@ export function buildBeadColoredParts(bead: BeadConfig): ColoredGeometryPart[] {
     } else if (bead.faceStyle === 'stamp') {
       bodyGeo.translate(cx, 0, cz);
       push(beadColor, bodyGeo);
-      const stampShapes = createStampShapes(bead.stamp, r * 0.42);
+      const stampShapes = createStampShapes(bead.stamp, stampRadius);
       for (const sh of stampShapes) {
         const stGeo = new THREE.ExtrudeGeometry(sh, { depth: 1.8, bevelEnabled: false });
         stGeo.rotateX(-Math.PI / 2);

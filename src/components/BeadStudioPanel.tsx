@@ -207,7 +207,7 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fal
                 <span className="text-[10px] font-extrabold uppercase text-slate-500">
                   Bead Color
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-9 gap-1">
                   {FILAMENT_COLORS.map((c) => (
                     <button
                       key={c.hex}
@@ -230,7 +230,7 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fal
                   <span className="text-[10px] font-extrabold uppercase text-slate-500">
                     Alternating Color
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="grid grid-cols-9 gap-1">
                     {FILAMENT_COLORS.map((c) => (
                       <button
                         key={c.hex}
@@ -254,7 +254,7 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fal
                   <span className="text-[10px] font-extrabold uppercase text-slate-500">
                     Letter / Stamp Color
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="grid grid-cols-9 gap-1">
                     {FILAMENT_COLORS.map((c) => (
                       <button
                         key={c.hex}

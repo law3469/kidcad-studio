@@ -122,7 +122,7 @@ export const App: React.FC = () => {
               {/* Zero-Scroll Bottom Dock + Expandable More Tools Sheet */}
               <div
                 className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200/80 bg-white/98 shadow-[0_-10px_28px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
-                  mobileSheetExpanded ? 'h-[268px]' : 'h-[138px]'
+                  mobileSheetExpanded ? 'h-[280px]' : 'h-[152px]'
                 }`}
               >
                 <button

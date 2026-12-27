@@ -36,7 +36,13 @@ export const ExportModal: React.FC = () => {
   const [busy, setBusy] = useState<string | null>(null);
 
   const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
+  const colorMode = useKidCadStore((s) => s.colorMode);
+  const autoMergeCurrentToNozzleLimit = useKidCadStore((s) => s.autoMergeCurrentToNozzleLimit);
   const stats = useMemo(() => (open ? computePrintStats(objects, bed) : null), [open, objects, bed]);
+  const layerPlan = useMemo(
+    () => (open ? computeLayerPlan(objects, nozzleLimit) : null),
+    [open, objects, nozzleLimit]
+  );
 
   if (!open || !stats) return null;
 
@@ -92,12 +98,6 @@ export const ExportModal: React.FC = () => {
     }
   };
 
-  const colorMode = useKidCadStore((s) => s.colorMode);
-  const autoMergeCurrentToNozzleLimit = useKidCadStore((s) => s.autoMergeCurrentToNozzleLimit);
-  const layerPlan = useMemo(
-    () => (open ? computeLayerPlan(objects, nozzleLimit) : null),
-    [open, objects, nozzleLimit]
-  );
   const isStrict = colorMode === 'single' || colorMode === 'ams';
   const overNozzleLimit = isStrict && stats.colorCount > nozzleLimit;
   const colorModeLabel =
