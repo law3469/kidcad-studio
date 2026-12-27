@@ -10,6 +10,7 @@ import {
   ToyPartKind,
   VoxelKind,
 } from '../types/scene';
+import { buildBeadColoredParts } from './beadBuilder';
 
 export interface ColoredGeometryPart {
   geometry: THREE.BufferGeometry;
@@ -981,6 +982,15 @@ export function buildWorldColoredParts(obj: SceneObject): ColoredGeometryPart[] 
 
   if (obj.kind === 'sketch') {
     const parts = buildSketchColoredParts(obj.sketch);
+    return parts.map((p) => {
+      const g = p.geometry.clone();
+      g.applyMatrix4(matrix);
+      return { geometry: g, color: p.color };
+    });
+  }
+
+  if (obj.kind === 'bead') {
+    const parts = buildBeadColoredParts(obj.bead);
     return parts.map((p) => {
       const g = p.geometry.clone();
       g.applyMatrix4(matrix);

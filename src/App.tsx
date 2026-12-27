@@ -11,6 +11,7 @@ import {
 import { FloatingColorDock } from './components/FloatingColorDock';
 import { VoxelModePanel } from './components/VoxelModePanel';
 import { ShapeLabPanel } from './components/ShapeLabPanel';
+import { BeadStudioPanel } from './components/BeadStudioPanel';
 import { ExportModal } from './components/ExportModal';
 import { GalleryDrawer } from './components/GalleryDrawer';
 import { ClearConfirmModal, NozzlePromptModal } from './components/Modals';
@@ -58,6 +59,7 @@ export const App: React.FC = () => {
                 {mode === 'sketch' && (
                   <SketchModePanel tool={sketchTool} setTool={setSketchTool} />
                 )}
+                {mode === 'bead' && <BeadStudioPanel />}
                 {mode === 'voxel' && <VoxelModePanel />}
                 {mode === 'shape' && <ShapeLabPanel />}
               </aside>
@@ -144,6 +146,7 @@ export const App: React.FC = () => {
                       onToolSelect={() => setMobileSketchView('2d')}
                     />
                   )}
+                  {mode === 'bead' && <BeadStudioPanel compact={!mobileSheetExpanded} />}
                   {mode === 'voxel' && (
                     <VoxelModePanel
                       onSubTabChange={() => setMobileSheetExpanded(true)}

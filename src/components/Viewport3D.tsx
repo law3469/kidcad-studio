@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { FloatingColorDock } from './FloatingColorDock';
 import { computeLayerPlan } from '../utils/layerPlan';
+import { buildBeadColoredParts } from '../utils/beadBuilder';
 import { useKidCadStore } from '../store/useKidCadStore';
 import { BED_PRESETS, VOXEL_SIZE_MM } from '../utils/constants';
 import {
@@ -99,6 +100,11 @@ const SceneObjectMesh: React.FC<{
     return buildSketchColoredParts(obj.sketch);
   }, [obj.kind, obj.kind === 'sketch' ? obj.sketch : null]);
 
+  const beadParts = useMemo(() => {
+    if (obj.kind !== 'bead') return [];
+    return buildBeadColoredParts(obj.bead);
+  }, [obj.kind, obj.kind === 'bead' ? JSON.stringify(obj.bead) : null]);
+
   useEffect(() => {
     return () => {
       singleGeo?.dispose();
@@ -110,6 +116,12 @@ const SceneObjectMesh: React.FC<{
       sketchParts.forEach((p) => p.geometry.dispose());
     };
   }, [sketchParts]);
+
+  useEffect(() => {
+    return () => {
+      beadParts.forEach((p) => p.geometry.dispose());
+    };
+  }, [beadParts]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
@@ -178,8 +190,8 @@ const SceneObjectMesh: React.FC<{
       onPointerDown={handlePointerDown}
       onContextMenu={handleContextMenu}
     >
-      {obj.kind === 'sketch' ? (
-        sketchParts.map((part, idx) => (
+      {obj.kind === 'sketch' || obj.kind === 'bead' ? (
+        (obj.kind === 'bead' ? beadParts : sketchParts).map((part, idx) => (
           <React.Fragment key={idx}>
             <mesh geometry={part.geometry} castShadow receiveShadow>
               <meshStandardMaterial

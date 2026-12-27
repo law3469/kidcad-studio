@@ -1,4 +1,4 @@
-export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape';
+export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape' | 'bead';
 export type VoxelSubTab = 'blocks' | 'toys';
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type NozzleLimit = 1 | 2 | 3 | 4 | 9;
@@ -143,6 +143,29 @@ export interface CsgGroupObject extends BaseSceneObject {
   children: SceneObject[];
 }
 
+export type BeadShape = 'round' | 'cube' | 'heart' | 'star' | 'hex';
+export type BeadFaceStyle = 'raised' | 'carved' | 'stamp';
+export type BeadPattern = 'solid' | 'alternating' | 'rainbow';
+
+export interface BeadConfig {
+  word: string; // 1–8 chars
+  shape: BeadShape;
+  faceStyle: BeadFaceStyle;
+  stamp: StampType;
+  beadSize: number; // 14–28 mm
+  thickness: number; // 6–14 mm
+  holeDiameter: number; // 2–5 mm
+  pattern: BeadPattern;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+}
+
+export interface BeadObject extends BaseSceneObject {
+  kind: 'bead';
+  bead: BeadConfig;
+}
+
 export interface SketchObject extends BaseSceneObject {
   kind: 'sketch';
   sketch: SketchData;
@@ -153,7 +176,8 @@ export type SceneObject =
   | VoxelObject
   | ToyPartObject
   | CsgGroupObject
-  | SketchObject;
+  | SketchObject
+  | BeadObject;
 
 export interface GalleryItem {
   id: string;

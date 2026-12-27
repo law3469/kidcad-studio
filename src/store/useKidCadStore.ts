@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  BeadConfig,
   BedPresetId,
   CreatorMode,
   CsgGroupObject,
@@ -82,6 +83,20 @@ export function getUsedColorsFromObjects(objects: SceneObject[]): string[] {
         if (!st.isEraser && st.points.length > 0) {
           set.add(st.color.toUpperCase());
         }
+      }
+    } else if (item.kind === 'bead') {
+      if (item.bead.pattern === 'rainbow') {
+        ['#E63946', '#F77F00', '#FCBF49', '#2A9D8F', '#2B7DE9', '#7B2CBF']
+          .slice(0, Math.max(1, (item.bead.word.trim() || 'A').length))
+          .forEach((h) => set.add(h));
+      } else if (item.bead.pattern === 'alternating') {
+        set.add(item.bead.primaryColor.toUpperCase());
+        set.add(item.bead.secondaryColor.toUpperCase());
+      } else {
+        set.add(item.bead.primaryColor.toUpperCase());
+      }
+      if (item.bead.faceStyle !== 'carved') {
+        set.add(item.bead.accentColor.toUpperCase());
       }
     } else if (item.kind === 'csg_group') {
       set.add(item.color.toUpperCase());
@@ -208,6 +223,11 @@ interface KidCadState {
   updateSketch: (patch: Partial<SketchData>, skipHistory?: boolean) => void;
   syncSketchToScene: () => void;
 
+  // Bead Studio actions
+  beadConfig: BeadConfig;
+  updateBeadConfig: (patch: Partial<BeadConfig>, skipHistory?: boolean) => void;
+  syncBeadToScene: () => void;
+
   // Project / Gallery / Cloud Sync actions
   setProjectTitle: (title: string) => void;
   startNewDesign: (title?: string) => void;
@@ -242,6 +262,19 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   objects: [],
   selectedIds: [],
   sketch: DEFAULT_SKETCH,
+  beadConfig: {
+    word: 'ZOEY',
+    shape: 'round',
+    faceStyle: 'raised',
+    stamp: 'star',
+    beadSize: 20,
+    thickness: 8,
+    holeDiameter: 3.2,
+    pattern: 'solid',
+    primaryColor: '#E63946',
+    secondaryColor: '#2B7DE9',
+    accentColor: '#F8F9FA',
+  },
 
   transformMode: 'translate',
   snapGrid: 1,
@@ -1116,8 +1149,50 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     });
   },
 
+  updateBeadConfig: (patch, skipHistory = false) => {
+    if (!skipHistory) get().pushHistory();
+    const nextBead: BeadConfig = { ...get().beadConfig, ...patch };
+    set({ beadConfig: nextBead, saveStatus: 'dirty' });
+    get().syncBeadToScene();
+  },
+
+  syncBeadToScene: () => {
+    const { objects, beadConfig } = get();
+    const existingIdx = objects.findIndex((o) => o.kind === 'bead');
+    const beadObj: SceneObject = {
+      id: existingIdx >= 0 ? objects[existingIdx].id : genId('bead'),
+      name: beadConfig.word.trim() ? `Beads "${beadConfig.word.trim().toUpperCase()}"` : 'Custom Beads',
+      kind: 'bead',
+      color: beadConfig.primaryColor,
+      position: existingIdx >= 0 ? objects[existingIdx].position : [0, 0, 0],
+      rotation: existingIdx >= 0 ? objects[existingIdx].rotation : [0, 0, 0],
+      scale: existingIdx >= 0 ? objects[existingIdx].scale : [1, 1, 1],
+      bead: JSON.parse(JSON.stringify(beadConfig)),
+    };
+    const nextObjects = [...objects];
+    if (existingIdx >= 0) nextObjects[existingIdx] = beadObj;
+    else nextObjects.push(beadObj);
+    set({ objects: nextObjects });
+  },
+
   openStarterKit: (kitId) => {
     const newId = genId('proj');
+    if (kitId === 'bead') {
+      if (get().soundEnabled) sfx.success();
+      set({
+        activeProjectId: newId,
+        activeProjectTitle: 'My Letter Beads',
+        mode: 'bead',
+        objects: [],
+        selectedIds: [],
+        past: [],
+        future: [],
+        workplaneY: 0,
+        saveStatus: 'dirty',
+      });
+      get().syncBeadToScene();
+      return;
+    }
     if (kitId === 'keychain') {
       if (get().soundEnabled) sfx.success();
       set({
