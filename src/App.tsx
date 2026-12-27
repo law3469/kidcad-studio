@@ -12,6 +12,7 @@ import { FloatingColorDock } from './components/FloatingColorDock';
 import { VoxelModePanel } from './components/VoxelModePanel';
 import { ShapeLabPanel } from './components/ShapeLabPanel';
 import { BeadStudioPanel } from './components/BeadStudioPanel';
+import { PalStudioPanel } from './components/PalStudioPanel';
 import { ExportModal } from './components/ExportModal';
 import { GalleryDrawer } from './components/GalleryDrawer';
 import { ClearConfirmModal, NozzlePromptModal } from './components/Modals';
@@ -147,6 +148,7 @@ export const App: React.FC = () => {
                     />
                   )}
                   {mode === 'bead' && <BeadStudioPanel compact={!mobileSheetExpanded} />}
+                  {mode === 'pal' && <PalStudioPanel compact={!mobileSheetExpanded} />}
                   {mode === 'voxel' && (
                     <VoxelModePanel
                       onSubTabChange={() => setMobileSheetExpanded(true)}

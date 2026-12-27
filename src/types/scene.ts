@@ -1,4 +1,4 @@
-export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape' | 'bead';
+export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape' | 'bead' | 'pal';
 export type VoxelSubTab = 'blocks' | 'toys';
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type NozzleLimit = 1 | 2 | 3 | 4 | 9;
@@ -166,6 +166,56 @@ export interface BeadObject extends BaseSceneObject {
   bead: BeadConfig;
 }
 
+export type PalBodyStyle = 'cube' | 'round' | 'robot' | 'chonk';
+export type PalFaceId =
+  | 'happy'
+  | 'wink'
+  | 'sleepy'
+  | 'cool_shades'
+  | 'star_shades'
+  | 'heart_eyes'
+  | 'cyclops'
+  | 'visor'
+  | 'surprised';
+export type PalHatId =
+  | 'none'
+  | 'crown'
+  | 'top_hat'
+  | 'wizard_hat'
+  | 'beanie'
+  | 'mohawk'
+  | 'bunny_ears'
+  | 'cat_ears'
+  | 'propeller'
+  | 'antenna';
+export type PalGearId =
+  | 'none'
+  | 'backpack'
+  | 'cape'
+  | 'wings'
+  | 'bow'
+  | 'shield'
+  | 'wand'
+  | 'tail'
+  | 'jetpack';
+export type PalLayoutMode = 'display' | 'flat';
+export type PalColorSlot = 'body' | 'head' | 'limbs' | 'face' | 'hat' | 'gear';
+
+export interface PalConfig {
+  bodyStyle: PalBodyStyle;
+  faceId: PalFaceId;
+  hatId: PalHatId;
+  gearId: PalGearId;
+  layout: PalLayoutMode;
+  scaleMm: number; // multiplier 0.7–1.4
+  colors: Record<PalColorSlot, string>;
+}
+
+export interface PalObject extends BaseSceneObject {
+  kind: 'pal';
+  pal: PalConfig;
+}
+
 export interface SketchObject extends BaseSceneObject {
   kind: 'sketch';
   sketch: SketchData;
@@ -177,7 +227,8 @@ export type SceneObject =
   | ToyPartObject
   | CsgGroupObject
   | SketchObject
-  | BeadObject;
+  | BeadObject
+  | PalObject;
 
 export interface GalleryItem {
   id: string;

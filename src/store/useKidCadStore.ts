@@ -7,6 +7,8 @@ import {
   GalleryItem,
   MultiColorMode,
   NozzleLimit,
+  PalColorSlot,
+  PalConfig,
   PrimitiveType,
   SceneObject,
   SketchData,
@@ -16,6 +18,13 @@ import {
   VoxelKind,
   VoxelObject,
 } from '../types/scene';
+import {
+  DEFAULT_PAL_CONFIG,
+  PAL_BODIES,
+  PAL_FACES,
+  PAL_GEARS,
+  PAL_HATS,
+} from '../catalog/palParts';
 import { BED_PRESETS, DEFAULT_SKETCH, FILAMENT_COLORS, VOXEL_SIZE_MM, hexDistance } from '../utils/constants';
 import { TOY_KITS } from '../utils/toyKits';
 import { sfx } from '../utils/sound';
@@ -228,6 +237,15 @@ interface KidCadState {
   updateBeadConfig: (patch: Partial<BeadConfig>, skipHistory?: boolean) => void;
   syncBeadToScene: () => void;
 
+  // Printer Pal Studio actions
+  palConfig: PalConfig;
+  activePalSlot: PalColorSlot;
+  setActivePalSlot: (slot: PalColorSlot) => void;
+  updatePalConfig: (patch: Partial<PalConfig>, skipHistory?: boolean) => void;
+  setPalPartColor: (slot: PalColorSlot, hex: string) => void;
+  randomizePal: () => void;
+  syncPalToScene: () => void;
+
   // Project / Gallery / Cloud Sync actions
   setProjectTitle: (title: string) => void;
   startNewDesign: (title?: string) => void;
@@ -275,6 +293,8 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     secondaryColor: '#2B7DE9',
     accentColor: '#F8F9FA',
   },
+  palConfig: JSON.parse(JSON.stringify(DEFAULT_PAL_CONFIG)) as PalConfig,
+  activePalSlot: 'body',
 
   transformMode: 'translate',
   snapGrid: 1,
@@ -1175,8 +1195,104 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     set({ objects: nextObjects });
   },
 
+  setActivePalSlot: (slot) => set({ activePalSlot: slot }),
+
+  updatePalConfig: (patch, skipHistory = false) => {
+    if (!skipHistory) get().pushHistory();
+    const cur = get().palConfig;
+    const nextPal: PalConfig = {
+      ...cur,
+      ...patch,
+      colors: patch.colors ? { ...cur.colors, ...patch.colors } : cur.colors,
+    };
+    set({ palConfig: nextPal, saveStatus: 'dirty' });
+    get().syncPalToScene();
+  },
+
+  setPalPartColor: (slot, hex) => {
+    get().pushHistory();
+    const cur = get().palConfig;
+    const nextPal: PalConfig = {
+      ...cur,
+      colors: { ...cur.colors, [slot]: hex.toUpperCase() },
+    };
+    if (get().soundEnabled) sfx.pop();
+    set({ palConfig: nextPal, activePalSlot: slot, saveStatus: 'dirty' });
+    get().syncPalToScene();
+  },
+
+  randomizePal: () => {
+    get().pushHistory();
+    const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+    const { nozzleLimit, colorMode } = get();
+    const corePalette = FILAMENT_COLORS.filter((c) => c.group === 'core').map((c) => c.hex);
+    const allPalette = FILAMENT_COLORS.map((c) => c.hex);
+    const maxColors =
+      colorMode === 'single' || colorMode === 'ams' ? Math.max(1, Math.min(nozzleLimit, 9)) : 4;
+    const chosen: string[] = [];
+    while (chosen.length < maxColors) {
+      const candidate = pick(chosen.length === 0 ? corePalette : allPalette);
+      if (!chosen.includes(candidate)) chosen.push(candidate);
+    }
+    const nextPal: PalConfig = {
+      bodyStyle: pick(PAL_BODIES).id,
+      faceId: pick(PAL_FACES).id,
+      hatId: pick(PAL_HATS).id,
+      gearId: pick(PAL_GEARS).id,
+      layout: get().palConfig.layout,
+      scaleMm: get().palConfig.scaleMm,
+      colors: {
+        body: pick(chosen),
+        head: pick(chosen),
+        limbs: pick(chosen),
+        face: maxColors === 1 ? chosen[0] : '#212529',
+        hat: pick(chosen),
+        gear: pick(chosen),
+      },
+    };
+    if (get().soundEnabled) sfx.success();
+    set({ palConfig: nextPal, saveStatus: 'dirty' });
+    get().syncPalToScene();
+    get().showToast('New random Printer Pal!');
+  },
+
+  syncPalToScene: () => {
+    const { objects, palConfig } = get();
+    const existingIdx = objects.findIndex((o) => o.kind === 'pal');
+    const palObj: SceneObject = {
+      id: existingIdx >= 0 ? objects[existingIdx].id : genId('pal'),
+      name: `Printer Pal (${palConfig.bodyStyle})`,
+      kind: 'pal',
+      color: palConfig.colors.body,
+      position: existingIdx >= 0 ? objects[existingIdx].position : [0, 0, 0],
+      rotation: existingIdx >= 0 ? objects[existingIdx].rotation : [0, 0, 0],
+      scale: existingIdx >= 0 ? objects[existingIdx].scale : [1, 1, 1],
+      pal: JSON.parse(JSON.stringify(palConfig)),
+    };
+    const nextObjects = [...objects];
+    if (existingIdx >= 0) nextObjects[existingIdx] = palObj;
+    else nextObjects.push(palObj);
+    set({ objects: nextObjects });
+  },
+
   openStarterKit: (kitId) => {
     const newId = genId('proj');
+    if (kitId === 'buddy') {
+      if (get().soundEnabled) sfx.success();
+      set({
+        activeProjectId: newId,
+        activeProjectTitle: 'My Printer Pal',
+        mode: 'pal',
+        objects: [],
+        selectedIds: [],
+        past: [],
+        future: [],
+        workplaneY: 0,
+        saveStatus: 'dirty',
+      });
+      get().syncPalToScene();
+      return;
+    }
     if (kitId === 'bead') {
       if (get().soundEnabled) sfx.success();
       set({

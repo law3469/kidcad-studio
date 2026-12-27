@@ -15,6 +15,7 @@ import {
 import { FloatingColorDock } from './FloatingColorDock';
 import { computeLayerPlan } from '../utils/layerPlan';
 import { buildBeadColoredParts } from '../utils/beadBuilder';
+import { buildPalColoredParts } from '../utils/palBuilder';
 import { useKidCadStore } from '../store/useKidCadStore';
 import { BED_PRESETS, VOXEL_SIZE_MM } from '../utils/constants';
 import {
@@ -69,6 +70,7 @@ const SceneObjectMesh: React.FC<{
   const removeVoxel = useKidCadStore((s) => s.removeVoxel);
   const paintVoxel = useKidCadStore((s) => s.paintVoxel);
   const recolorSelected = useKidCadStore((s) => s.recolorSelected);
+  const setPalPartColor = useKidCadStore((s) => s.setPalPartColor);
   const activeColor = useKidCadStore((s) => s.activeColor);
 
   const groupRef = useRef<THREE.Group | null>(null);
@@ -105,6 +107,11 @@ const SceneObjectMesh: React.FC<{
     return buildBeadColoredParts(obj.bead);
   }, [obj.kind, obj.kind === 'bead' ? JSON.stringify(obj.bead) : null]);
 
+  const palParts = useMemo(() => {
+    if (obj.kind !== 'pal') return [];
+    return buildPalColoredParts(obj.pal);
+  }, [obj.kind, obj.kind === 'pal' ? JSON.stringify(obj.pal) : null]);
+
   useEffect(() => {
     return () => {
       singleGeo?.dispose();
@@ -122,6 +129,12 @@ const SceneObjectMesh: React.FC<{
       beadParts.forEach((p) => p.geometry.dispose());
     };
   }, [beadParts]);
+
+  useEffect(() => {
+    return () => {
+      palParts.forEach((p) => p.geometry.dispose());
+    };
+  }, [palParts]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
@@ -190,7 +203,40 @@ const SceneObjectMesh: React.FC<{
       onPointerDown={handlePointerDown}
       onContextMenu={handleContextMenu}
     >
-      {obj.kind === 'sketch' || obj.kind === 'bead' ? (
+      {obj.kind === 'pal' ? (
+        palParts.map((part, idx) => (
+          <React.Fragment key={idx}>
+            <mesh
+              geometry={part.geometry}
+              castShadow
+              receiveShadow
+              onPointerDown={(e) => {
+                if (mode === 'pal') {
+                  e.stopPropagation();
+                  setPalPartColor(part.slot, activeColor);
+                }
+              }}
+            >
+              <meshStandardMaterial
+                color={part.color}
+                roughness={0.38}
+                metalness={0.05}
+                emissive={emissiveColor}
+                emissiveIntensity={emissiveIntensity}
+                clippingPlanes={clippingPlanes}
+                clipShadows
+                side={clippingPlanes ? THREE.DoubleSide : THREE.FrontSide}
+              />
+            </mesh>
+            {viewMode === '2d' && (
+              <lineSegments>
+                <edgesGeometry args={[part.geometry, 24]} />
+                <lineBasicMaterial color="#0F172A" transparent opacity={0.55} />
+              </lineSegments>
+            )}
+          </React.Fragment>
+        ))
+      ) : obj.kind === 'sketch' || obj.kind === 'bead' ? (
         (obj.kind === 'bead' ? beadParts : sketchParts).map((part, idx) => (
           <React.Fragment key={idx}>
             <mesh geometry={part.geometry} castShadow receiveShadow>
