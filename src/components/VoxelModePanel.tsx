@@ -16,7 +16,9 @@ import { useKidCadStore } from '../store/useKidCadStore';
 import { TOY_KITS } from '../utils/toyKits';
 import { VoxelKind } from '../types/scene';
 
-export const VoxelModePanel: React.FC = () => {
+export const VoxelModePanel: React.FC<{ onSubTabChange?: () => void }> = ({
+  onSubTabChange,
+}) => {
   const voxelSubTab = useKidCadStore((s) => s.voxelSubTab);
   const setVoxelSubTab = useKidCadStore((s) => s.setVoxelSubTab);
   const voxelTool = useKidCadStore((s) => s.voxelTool);
@@ -49,7 +51,10 @@ export const VoxelModePanel: React.FC = () => {
       <div className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-slate-100 p-2.5">
         <button
           type="button"
-          onClick={() => setVoxelSubTab('blocks')}
+          onClick={() => {
+            setVoxelSubTab('blocks');
+            onSubTabChange?.();
+          }}
           className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition ${
             voxelSubTab === 'blocks'
               ? 'bg-[#2A9D8F] text-white shadow-sm'
@@ -61,7 +66,10 @@ export const VoxelModePanel: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => setVoxelSubTab('toys')}
+          onClick={() => {
+            setVoxelSubTab('toys');
+            onSubTabChange?.();
+          }}
           className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition ${
             voxelSubTab === 'toys'
               ? 'bg-[#2A9D8F] text-white shadow-sm'

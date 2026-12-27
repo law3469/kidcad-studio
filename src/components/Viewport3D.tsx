@@ -157,10 +157,8 @@ const SceneObjectMesh: React.FC<{
     ? '#EF4444'
     : showFloatingWarn
     ? '#F59E0B'
-    : isSelected
-    ? '#38BDF8'
     : '#000000';
-  const emissiveIntensity = isOutOfBounds ? 0.55 : showFloatingWarn ? 0.45 : isSelected ? 0.22 : 0;
+  const emissiveIntensity = isOutOfBounds ? 0.55 : showFloatingWarn ? 0.45 : 0;
 
   return (
     <group
@@ -193,7 +191,7 @@ const SceneObjectMesh: React.FC<{
               roughness={0.6}
               wireframe={false}
               emissive={isSelected ? '#38BDF8' : '#475569'}
-              emissiveIntensity={isSelected ? 0.3 : 0.1}
+              emissiveIntensity={isSelected ? 0.25 : 0.08}
             />
           ) : (
             <meshStandardMaterial
@@ -206,6 +204,14 @@ const SceneObjectMesh: React.FC<{
           )}
         </mesh>
       ) : null}
+
+      {/* Crisp selection outline (keeps filament color 100% true!) */}
+      {isSelected && singleGeo && !obj.isHole && (
+        <lineSegments>
+          <edgesGeometry args={[singleGeo, 28]} />
+          <lineBasicMaterial color="#0EA5E9" transparent opacity={0.85} />
+        </lineSegments>
+      )}
 
       {/* Hole outline ring indicator */}
       {obj.isHole && singleGeo && (
@@ -249,45 +255,45 @@ const PrintBedMesh: React.FC<{ width: number; depth: number; height: number }> =
         onPointerDown={handleBedClick}
       >
         <boxGeometry args={[width, 2.4, depth]} />
-        <meshStandardMaterial color="#F1F5F9" roughness={0.65} metalness={0.05} />
+        <meshStandardMaterial color="#FFFFFF" roughness={0.65} metalness={0.04} />
       </mesh>
 
-      {/* Bed Rim */}
+      {/* Crisp Bed Rim */}
       <mesh position={[0, -2.6, 0]}>
-        <boxGeometry args={[width + 6, 1.4, depth + 6]} />
-        <meshStandardMaterial color="#CBD5E1" roughness={0.5} />
+        <boxGeometry args={[width + 7, 1.8, depth + 7]} />
+        <meshStandardMaterial color="#64748B" roughness={0.45} />
       </mesh>
 
       {/* Millimeter Grid */}
       <Grid
-        position={[0, 0.03, 0]}
+        position={[0, 0.04, 0]}
         args={[width, depth]}
         cellSize={mode === 'voxel' ? VOXEL_SIZE_MM : 5}
-        cellThickness={0.6}
+        cellThickness={0.65}
         cellColor="#CBD5E1"
         sectionSize={mode === 'voxel' ? VOXEL_SIZE_MM * 2 : 10}
-        sectionThickness={1.2}
-        sectionColor="#94A3B8"
-        fadeDistance={400}
+        sectionThickness={1.25}
+        sectionColor="#64748B"
+        fadeDistance={420}
         infiniteGrid={false}
       />
 
       {/* Subtle Boundary Volume Wireframe */}
       <lineSegments position={[0, height / 2, 0]}>
         <edgesGeometry args={[new THREE.BoxGeometry(width, height, depth)]} />
-        <lineBasicMaterial color="#60A5FA" transparent opacity={0.28} />
+        <lineBasicMaterial color="#3B82F6" transparent opacity={0.14} />
       </lineSegments>
 
-      {/* Subtle corner vertical posts */}
+      {/* Subtle corner posts */}
       {[
         [-width / 2, -depth / 2],
         [width / 2, -depth / 2],
         [-width / 2, depth / 2],
         [width / 2, depth / 2],
       ].map(([cx, cz], i) => (
-        <mesh key={i} position={[cx, 3, cz]}>
-          <boxGeometry args={[1.4, 6, 1.4]} />
-          <meshStandardMaterial color="#3B82F6" />
+        <mesh key={i} position={[cx, 2, cz]}>
+          <boxGeometry args={[1.6, 4, 1.6]} />
+          <meshStandardMaterial color="#2563EB" />
         </mesh>
       ))}
 
@@ -310,7 +316,7 @@ const SceneController: React.FC<{
   objectRefs: React.MutableRefObject<Record<string, THREE.Group | null>>;
   outOfBoundsIds: Set<string>;
 }> = ({ objectRefs, outOfBoundsIds }) => {
-  const { camera, gl, scene } = useThree();
+  const { camera, gl, scene, size } = useThree();
   const orbitRef = useRef<any>(null);
 
   const bedId = useKidCadStore((s) => s.bedId);
@@ -338,15 +344,20 @@ const SceneController: React.FC<{
     return () => setThumbnailGetter(null);
   }, [gl, scene, camera, setThumbnailGetter]);
 
-  // Camera reset or bed size change
+  // Aspect-aware camera reset or bed size change
   useEffect(() => {
-    const dist = Math.max(bed.width, bed.depth) * 1.35;
-    camera.position.set(dist * 0.85, dist * 0.72, dist * 0.95);
+    const aspect = Math.max(0.45, size.width / Math.max(1, size.height));
+    const isPortrait = aspect < 0.95;
+    const portraitBoost = isPortrait ? Math.min(2.15, 1.32 / aspect) : 1;
+    const dist = Math.max(bed.width, bed.depth) * 1.32 * portraitBoost;
+    camera.position.set(dist * 0.78, dist * (isPortrait ? 0.8 : 0.68), dist * 0.92);
     if (orbitRef.current) {
-      orbitRef.current.target.set(0, Math.min(bed.height * 0.14, 18), 0);
+      // Shift target slightly lower on portrait so the bed sits higher above the floating color dock
+      const targetY = isPortrait ? -Math.min(bed.height * 0.08, 6) : Math.min(bed.height * 0.1, 12);
+      orbitRef.current.target.set(0, targetY, 0);
       orbitRef.current.update();
     }
-  }, [cameraResetTrigger, bed.width, bed.depth, bed.height, camera]);
+  }, [cameraResetTrigger, bed.width, bed.depth, bed.height, camera, size.width, size.height]);
 
   // Auto-Drop selected (or all) objects flush to Y = 0
   useEffect(() => {

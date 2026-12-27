@@ -36,7 +36,7 @@ export const App: React.FC = () => {
           <>
             {/* ===== DESKTOP / TABLET LANDSCAPE (md+) ===== */}
             <div className="hidden h-full w-full md:flex">
-              <aside className="z-20 h-full w-[312px] shrink-0 overflow-hidden border-r-2 border-slate-200 bg-white lg:w-[330px]">
+              <aside className="z-20 h-full w-[316px] shrink-0 overflow-hidden border-r-2 border-slate-200 bg-white lg:w-[336px]">
                 {mode === 'sketch' && (
                   <SketchModePanel tool={sketchTool} setTool={setSketchTool} />
                 )}
@@ -51,14 +51,14 @@ export const App: React.FC = () => {
 
             {/* ===== MOBILE PORTRAIT (< md) ===== */}
             <div className="flex h-full w-full flex-col md:hidden">
-              {/* Main Visual Stage (60%+ of screen height!) */}
-              <section className="relative min-h-0 flex-1 overflow-hidden bg-[#E8F3FF]">
-                {mode === 'sketch' && (
-                  <div className="pointer-events-auto absolute left-1/2 top-2.5 z-30 flex -translate-x-1/2 items-center rounded-xl bg-white/95 p-1 shadow-md ring-1 ring-slate-900/10">
+              {/* Dedicated Slim Strip for Sketch 2D/3D Toggle (NEVER overlaps floating 3D HUD!) */}
+              {mode === 'sketch' && (
+                <div className="flex h-11 shrink-0 items-center justify-center border-b border-slate-200 bg-[#E8F3FF] px-3">
+                  <div className="flex items-center rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-900/10">
                     <button
                       type="button"
                       onClick={() => setMobileSketchView('2d')}
-                      className={`h-8 rounded-lg px-3 text-xs font-extrabold transition ${
+                      className={`h-7 rounded-lg px-4 text-xs font-extrabold transition ${
                         mobileSketchView === '2d'
                           ? 'bg-[#F77F00] text-white shadow-sm'
                           : 'text-slate-600'
@@ -69,7 +69,7 @@ export const App: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setMobileSketchView('3d')}
-                      className={`h-8 rounded-lg px-3 text-xs font-extrabold transition ${
+                      className={`h-7 rounded-lg px-4 text-xs font-extrabold transition ${
                         mobileSketchView === '3d'
                           ? 'bg-[#2B7DE9] text-white shadow-sm'
                           : 'text-slate-600'
@@ -78,10 +78,13 @@ export const App: React.FC = () => {
                       3D View
                     </button>
                   </div>
-                )}
+                </div>
+              )}
 
+              {/* Main Visual Stage */}
+              <section className="relative min-h-0 flex-1 overflow-hidden bg-[#E8F3FF]">
                 {mode === 'sketch' && mobileSketchView === '2d' ? (
-                  <div className="flex h-full w-full flex-col items-center justify-center px-5 pb-16 pt-12">
+                  <div className="flex h-full w-full flex-col items-center justify-center px-5 pb-16 pt-2">
                     <SketchPadCanvas tool={sketchTool} />
                     <FloatingColorDock />
                   </div>
@@ -93,7 +96,11 @@ export const App: React.FC = () => {
               {/* Expandable Bottom Tool Sheet */}
               <div
                 className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-3xl border-t-2 border-slate-200 bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
-                  mobileSheetExpanded ? 'h-[260px]' : 'h-[112px]'
+                  mobileSheetExpanded
+                    ? 'h-[268px]'
+                    : mode === 'sketch'
+                    ? 'h-[138px]'
+                    : 'h-[108px]'
                 }`}
               >
                 <button
@@ -118,10 +125,19 @@ export const App: React.FC = () => {
                       tool={sketchTool}
                       setTool={setSketchTool}
                       hideCanvas
+                      onToolSelect={() => setMobileSketchView('2d')}
                     />
                   )}
-                  {mode === 'voxel' && <VoxelModePanel />}
-                  {mode === 'shape' && <ShapeLabPanel />}
+                  {mode === 'voxel' && (
+                    <VoxelModePanel
+                      onSubTabChange={() => setMobileSheetExpanded(true)}
+                    />
+                  )}
+                  {mode === 'shape' && (
+                    <ShapeLabPanel
+                      onSubTabChange={() => setMobileSheetExpanded(true)}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -161,9 +177,9 @@ export const App: React.FC = () => {
           </>
         )}
 
-        {/* Friendly Toast Banner (top-center, never overlaps Size badge or Color Dock!) */}
+        {/* Friendly Toast Banner (positioned clear of top utility pills AND bottom dock!) */}
         {toastMessage && (
-          <div className="pointer-events-none fixed left-1/2 top-[62px] z-[60] max-w-[calc(100%-32px)] -translate-x-1/2 truncate rounded-2xl bg-slate-900/90 px-4 py-2 text-xs font-extrabold text-white shadow-xl backdrop-blur sm:text-sm">
+          <div className="pointer-events-none fixed left-1/2 top-[112px] z-[60] max-w-[calc(100%-32px)] -translate-x-1/2 truncate rounded-2xl bg-slate-900/90 px-4 py-2 text-xs font-extrabold text-white shadow-xl backdrop-blur md:top-auto md:bottom-[72px] md:text-sm">
             {toastMessage}
           </div>
         )}

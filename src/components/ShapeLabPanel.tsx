@@ -34,7 +34,9 @@ const PRIMITIVES: { type: PrimitiveType; label: string; icon: React.ReactNode }[
 
 type ShapeTab = 'add' | 'edit' | 'parts';
 
-export const ShapeLabPanel: React.FC = () => {
+export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
+  onSubTabChange,
+}) => {
   const objects = useKidCadStore((s) => s.objects);
   const selectedIds = useKidCadStore((s) => s.selectedIds);
   const selectObject = useKidCadStore((s) => s.selectObject);
@@ -56,13 +58,18 @@ export const ShapeLabPanel: React.FC = () => {
   const anyHole = selectedObjs.some((o) => o.isHole);
   const canUngroup = selectedObjs.some((o) => o.kind === 'csg_group');
 
+  const pickTab = (next: ShapeTab) => {
+    setTab(next);
+    onSubTabChange?.();
+  };
+
   return (
     <div className="flex h-full w-full flex-col bg-white">
       {/* 3 Clean Contextual Tabs — Zero Nested Scrolling! */}
       <div className="grid shrink-0 grid-cols-3 gap-1 border-b border-slate-100 p-2.5">
         <button
           type="button"
-          onClick={() => setTab('add')}
+          onClick={() => pickTab('add')}
           className={`h-10 rounded-xl text-xs font-extrabold transition ${
             tab === 'add'
               ? 'bg-[#2B7DE9] text-white shadow-sm'
@@ -73,7 +80,7 @@ export const ShapeLabPanel: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => setTab('edit')}
+          onClick={() => pickTab('edit')}
           className={`h-10 rounded-xl text-xs font-extrabold transition ${
             tab === 'edit'
               ? 'bg-[#7B2CBF] text-white shadow-sm'
@@ -84,7 +91,7 @@ export const ShapeLabPanel: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => setTab('parts')}
+          onClick={() => pickTab('parts')}
           className={`h-10 rounded-xl text-xs font-extrabold transition ${
             tab === 'parts'
               ? 'bg-slate-800 text-white shadow-sm'
