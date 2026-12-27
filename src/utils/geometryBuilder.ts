@@ -337,29 +337,45 @@ export function buildVoxelGeometry(kind: VoxelKind, size: number): THREE.BufferG
 }
 
 /**
- * Helpers for print-in-place articulating hinge pins & interlocking loops (flat bottom on Y = 0).
+ * Parametric print-in-place articulating hinge constants (in mm).
+ * Tuned for Toybox Alpha/Luna (0.4mm nozzle, 0.2mm layers) & standard FDM printers:
+ * - Horizontal pin radius: 1.6mm (3.2mm dia)
+ * - Loop inner hole radius: 2.4mm -> EXACT 0.8mm radial clearance all around
+ * - Loop outer radius: 4.2mm centered at Y = 4.2 -> loop bottom rests EXACTLY on Y = 0 (no floating!)
+ * - Loop thickness: 3.2mm (X in [-1.6, +1.6])
+ * - Cheek inner faces: X = +/- 2.4 -> EXACT 0.8mm side clearance per cheek
  */
-function makeFrontPinSocket(zOffset: number, yCenter = 4.2, halfWidth = 4.2): THREE.BufferGeometry[] {
-  const cheekL = new THREE.BoxGeometry(2.1, yCenter * 1.65, 5.2);
-  cheekL.translate(-halfWidth, yCenter * 0.825, zOffset + 1.2);
-  const cheekR = new THREE.BoxGeometry(2.1, yCenter * 1.65, 5.2);
-  cheekR.translate(halfWidth, yCenter * 0.825, zOffset + 1.2);
-  const pin = new THREE.CylinderGeometry(1.4, 1.4, halfWidth * 2 + 1.2, 14);
+const HINGE_Y = 4.2;
+const HINGE_OFFSET = 2.6; // joint center distance past body edge
+
+function makeFrontPinSocket(frontEdgeZ: number, halfWidth = 3.4): THREE.BufferGeometry[] {
+  // Cheek walls extend from inside the body (frontEdgeZ - 1.2) past the joint center
+  const cheekL = new THREE.BoxGeometry(2.0, 7.6, 5.4);
+  cheekL.translate(-halfWidth, 3.8, frontEdgeZ + 1.5);
+  const cheekR = new THREE.BoxGeometry(2.0, 7.6, 5.4);
+  cheekR.translate(halfWidth, 3.8, frontEdgeZ + 1.5);
+  // Horizontal pin centered EXACTLY at (0, HINGE_Y, frontEdgeZ + HINGE_OFFSET)
+  const pin = new THREE.CylinderGeometry(1.6, 1.6, halfWidth * 2 + 1.6, 16);
   pin.rotateZ(Math.PI / 2);
-  pin.translate(0, yCenter, zOffset + 2.6);
+  pin.translate(0, HINGE_Y, frontEdgeZ + HINGE_OFFSET);
   return [cheekL, cheekR, pin];
 }
 
-function makeRearHingeLoop(zOffset: number, yCenter = 4.2): THREE.BufferGeometry {
+function makeRearHingeLoop(backEdgeZ: number): THREE.BufferGeometry {
+  // Ring loop centered EXACTLY at (0, HINGE_Y, backEdgeZ - HINGE_OFFSET)
+  // Bottom of outer ring touches Y = 0.00mm cleanly!
   const s = new THREE.Shape();
-  s.absarc(0, 0, 3.8, 0, Math.PI * 2, false);
+  s.absarc(0, 0, 4.2, 0, Math.PI * 2, false);
   const h = new THREE.Path();
-  h.absarc(0, 0, 2.0, 0, Math.PI * 2, true);
+  h.absarc(0, 0, 2.4, 0, Math.PI * 2, true);
   s.holes.push(h);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 3.4, bevelEnabled: false });
+  const g = new THREE.ExtrudeGeometry(s, { depth: 3.2, bevelEnabled: false });
   g.rotateY(Math.PI / 2);
-  g.translate(-1.7, yCenter, zOffset - 2.6);
-  return g;
+  g.translate(-1.6, HINGE_Y, backEdgeZ - HINGE_OFFSET);
+  // Small bridge tab connecting rear loop solidly into body back wall
+  const tab = new THREE.BoxGeometry(3.2, 4.4, 2.4);
+  tab.translate(0, 2.2, backEdgeZ - 0.1);
+  return safeMerge([g, tab])!;
 }
 
 function makeGatorScuteRow(yTop: number, zCenter: number, spreadX: number, scale = 1): THREE.BufferGeometry[] {
@@ -380,7 +396,7 @@ export function buildToyPartGeometry(kind: ToyPartKind): THREE.BufferGeometry {
   switch (kind) {
     case 'gator_head': {
       const parts: THREE.BufferGeometry[] = [];
-      // Wide rounded skull resting flat on Y=0
+      // Skull occupies Z in [-6.0, +3.0]
       const skull = new THREE.BoxGeometry(14, 7.6, 9);
       skull.translate(0, 3.8, -1.5);
       parts.push(skull);
@@ -395,13 +411,11 @@ export function buildToyPartGeometry(kind: ToyPartKind): THREE.BufferGeometry {
       snout.rotateX(Math.PI / 2);
       snout.translate(0, 5.6, 1.5);
       parts.push(snout);
-      // Raised nostrils near tip
       for (const sx of [-2.2, 2.2]) {
         const nos = new THREE.SphereGeometry(1.4, 12, 10);
         nos.translate(sx, 5.8, 12.2);
         parts.push(nos);
       }
-      // Cute raised brow ridges + eyes
       for (const sx of [-4.4, 4.4]) {
         const brow = new THREE.BoxGeometry(3.8, 2.8, 4.6);
         brow.translate(sx, 8.2, -0.5);
@@ -409,7 +423,6 @@ export function buildToyPartGeometry(kind: ToyPartKind): THREE.BufferGeometry {
         eye.translate(sx * 1.05, 8.4, 1.8);
         parts.push(brow, eye);
       }
-      // Cute jagged teeth bumps along both sides of snout
       for (const side of [-1, 1]) {
         for (const tz of [4.2, 7.2, 10.2]) {
           const tooth = new THREE.ConeGeometry(0.9, 2.0, 4);
@@ -418,11 +431,12 @@ export function buildToyPartGeometry(kind: ToyPartKind): THREE.BufferGeometry {
           parts.push(tooth);
         }
       }
-      // Rear interlocking hinge loop
-      parts.push(makeRearHingeLoop(-6.2, 4.0));
+      // Back edge = -6.0 -> loop center = -8.6
+      parts.push(makeRearHingeLoop(-6.0));
       return safeMerge(parts)!;
     }
     case 'gator_body_front': {
+      // bodyLen = 12.0 -> frontEdge = +6.0 (pin +8.6), backEdge = -6.0 (loop -8.6)
       const parts: THREE.BufferGeometry[] = [];
       const body = new THREE.BoxGeometry(17, 9.2, 12);
       body.translate(0, 4.6, 0);
@@ -432,11 +446,12 @@ export function buildToyPartGeometry(kind: ToyPartKind): THREE.BufferGeometry {
       parts.push(belly);
       parts.push(...makeGatorScuteRow(9.0, 2.2, 4.5, 1.05));
       parts.push(...makeGatorScuteRow(9.0, -2.5, 4.5, 1.0));
-      parts.push(...makeFrontPinSocket(5.8, 4.2, 4.2));
-      parts.push(makeRearHingeLoop(-6.0, 4.2));
+      parts.push(...makeFrontPinSocket(6.0, 3.4));
+      parts.push(makeRearHingeLoop(-6.0));
       return safeMerge(parts)!;
     }
     case 'gator_body_mid': {
+      // bodyLen = 11.4 -> frontEdge = +5.7 (pin +8.3), backEdge = -5.7 (loop -8.3)
       const parts: THREE.BufferGeometry[] = [];
       const body = new THREE.BoxGeometry(15, 8.6, 11.4);
       body.translate(0, 4.3, 0);
@@ -446,42 +461,44 @@ export function buildToyPartGeometry(kind: ToyPartKind): THREE.BufferGeometry {
       parts.push(belly);
       parts.push(...makeGatorScuteRow(8.4, 2.0, 4.0, 0.95));
       parts.push(...makeGatorScuteRow(8.4, -2.2, 3.8, 0.9));
-      parts.push(...makeFrontPinSocket(5.5, 4.0, 4.0));
-      parts.push(makeRearHingeLoop(-5.7, 4.0));
+      parts.push(...makeFrontPinSocket(5.7, 3.4));
+      parts.push(makeRearHingeLoop(-5.7));
       return safeMerge(parts)!;
     }
     case 'gator_tail_1': {
+      // bodyLen = 10.4 -> frontEdge = +5.2 (pin +7.8), backEdge = -5.2 (loop -7.8)
       const parts: THREE.BufferGeometry[] = [];
-      const body = new THREE.BoxGeometry(11.6, 7.2, 10.4);
-      body.translate(0, 3.6, 0);
+      const body = new THREE.BoxGeometry(12.2, 7.6, 10.4);
+      body.translate(0, 3.8, 0);
       parts.push(body);
-      parts.push(...makeGatorScuteRow(7.0, 1.8, 0, 1.05));
-      parts.push(...makeGatorScuteRow(7.0, -2.0, 0, 0.95));
-      parts.push(...makeFrontPinSocket(5.0, 3.6, 3.6));
-      parts.push(makeRearHingeLoop(-5.2, 3.6));
+      parts.push(...makeGatorScuteRow(7.4, 1.8, 0, 1.0));
+      parts.push(...makeGatorScuteRow(7.4, -2.0, 0, 0.9));
+      parts.push(...makeFrontPinSocket(5.2, 3.4));
+      parts.push(makeRearHingeLoop(-5.2));
       return safeMerge(parts)!;
     }
     case 'gator_tail_2': {
+      // bodyLen = 9.6 -> frontEdge = +4.8 (pin +7.4), backEdge = -4.8 (loop -7.4)
       const parts: THREE.BufferGeometry[] = [];
-      const body = new THREE.BoxGeometry(8.6, 6.0, 9.6);
-      body.translate(0, 3.0, 0);
+      const body = new THREE.BoxGeometry(10.6, 6.8, 9.6);
+      body.translate(0, 3.4, 0);
       parts.push(body);
-      parts.push(...makeGatorScuteRow(5.8, 0, 0, 0.95));
-      parts.push(...makeFrontPinSocket(4.6, 3.0, 3.0));
-      parts.push(makeRearHingeLoop(-4.8, 3.0));
+      parts.push(...makeGatorScuteRow(6.6, 0, 0, 0.9));
+      parts.push(...makeFrontPinSocket(4.8, 3.4));
+      parts.push(makeRearHingeLoop(-4.8));
       return safeMerge(parts)!;
     }
     case 'gator_tail_tip': {
+      // bodyLen = 8.0 -> frontEdge = +4.0 (pin +6.6)
       const parts: THREE.BufferGeometry[] = [];
-      const tip = new THREE.ConeGeometry(4.2, 11, 6);
+      const pad = new THREE.BoxGeometry(9.6, 5.2, 8.0);
+      pad.translate(0, 2.6, 0);
+      const tip = new THREE.ConeGeometry(4.4, 11, 6);
       tip.rotateX(-Math.PI / 2);
-      tip.translate(0, 2.8, -1.8);
-      // Flat bottom pad for clean bed adhesion
-      const pad = new THREE.BoxGeometry(6.2, 3.6, 8);
-      pad.translate(0, 1.8, 0.8);
+      tip.translate(0, 2.9, -4.5);
       parts.push(tip, pad);
-      parts.push(...makeGatorScuteRow(3.6, 1.5, 0, 0.8));
-      parts.push(...makeFrontPinSocket(4.0, 2.8, 2.8));
+      parts.push(...makeGatorScuteRow(5.0, 0.8, 0, 0.75));
+      parts.push(...makeFrontPinSocket(4.0, 3.4));
       return safeMerge(parts)!;
     }
     case 'gator_leg': {
@@ -499,6 +516,7 @@ export function buildToyPartGeometry(kind: ToyPartKind): THREE.BufferGeometry {
       return safeMerge([leg, foot, toe1, toe2, toe3])!;
     }
     case 'snake_head': {
+      // bodyLen = 12.0 -> backEdge = -6.0 (loop -8.6)
       const parts: THREE.BufferGeometry[] = [];
       const head = new THREE.BoxGeometry(11.5, 7.6, 12);
       head.translate(0, 3.8, 0);
@@ -508,26 +526,28 @@ export function buildToyPartGeometry(kind: ToyPartKind): THREE.BufferGeometry {
       eyeL.translate(-4.2, 7.2, 2.5);
       const eyeR = new THREE.SphereGeometry(1.6, 14, 12);
       eyeR.translate(4.2, 7.2, 2.5);
-      parts.push(head, snout, eyeL, eyeR, makeRearHingeLoop(-6.0, 3.6));
+      parts.push(head, snout, eyeL, eyeR, makeRearHingeLoop(-6.0));
       return safeMerge(parts)!;
     }
     case 'snake_seg': {
+      // bodyLen = 9.6 -> frontEdge = +4.8 (pin +7.4), backEdge = -4.8 (loop -7.4)
       const parts: THREE.BufferGeometry[] = [];
       const body = new THREE.BoxGeometry(10.6, 7.2, 9.6);
       body.translate(0, 3.6, 0);
       const dome = new THREE.CylinderGeometry(4.6, 5.2, 2.2, 14);
       dome.translate(0, 7.8, 0);
-      parts.push(body, dome, ...makeFrontPinSocket(4.6, 3.6, 3.4), makeRearHingeLoop(-4.8, 3.6));
+      parts.push(body, dome, ...makeFrontPinSocket(4.8, 3.4), makeRearHingeLoop(-4.8));
       return safeMerge(parts)!;
     }
     case 'snake_tail': {
+      // bodyLen = 8.0 -> frontEdge = +4.0 (pin +6.6)
       const parts: THREE.BufferGeometry[] = [];
-      const body = new THREE.BoxGeometry(8, 5.6, 8);
-      body.translate(0, 2.8, 1);
+      const body = new THREE.BoxGeometry(8.6, 5.8, 8.0);
+      body.translate(0, 2.9, 0);
       const tip = new THREE.ConeGeometry(3.8, 10, 10);
       tip.rotateX(-Math.PI / 2);
-      tip.translate(0, 2.6, -5);
-      parts.push(body, tip, ...makeFrontPinSocket(4.2, 3.0, 2.9));
+      tip.translate(0, 2.6, -6.2);
+      parts.push(body, tip, ...makeFrontPinSocket(4.0, 3.4));
       return safeMerge(parts)!;
     }
     case 'bead_heart': {
