@@ -246,10 +246,141 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
         )}
 
         {tab === 'edit' && (
-          <div className="flex flex-col gap-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                Grid Snapping
+          <div className="flex flex-col gap-2.5">
+            {/* Mirror / Flip */}
+            <div className="flex flex-col gap-1.5 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                Mirror / Flip
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['x', 'y', 'z'] as const).map((axis) => (
+                  <button
+                    key={axis}
+                    type="button"
+                    disabled={selectedIds.length === 0}
+                    onClick={() => useKidCadStore.getState().mirrorSelected(axis)}
+                    className="toy-btn h-8 rounded-lg bg-white text-[11px] font-extrabold uppercase text-slate-700 ring-1 ring-slate-200 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-35"
+                  >
+                    Flip {axis.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Align (Tinkercad-style!) */}
+            <div className="flex flex-col gap-1.5 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Align {selectedIds.length === 1 ? '(to Bed)' : `(${selectedIds.length} parts)`}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                <button
+                  type="button"
+                  disabled={selectedIds.length === 0}
+                  onClick={() => useKidCadStore.getState().alignSelected('x', 'min')}
+                  className="h-7 rounded-lg bg-white text-[10px] font-extrabold text-slate-700 ring-1 ring-slate-200 hover:bg-purple-50 disabled:opacity-35"
+                >
+                  Left
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedIds.length === 0}
+                  onClick={() => useKidCadStore.getState().alignSelected('x', 'center')}
+                  className="h-7 rounded-lg bg-white text-[10px] font-extrabold text-slate-700 ring-1 ring-slate-200 hover:bg-purple-50 disabled:opacity-35"
+                >
+                  Center X
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedIds.length === 0}
+                  onClick={() => useKidCadStore.getState().alignSelected('x', 'max')}
+                  className="h-7 rounded-lg bg-white text-[10px] font-extrabold text-slate-700 ring-1 ring-slate-200 hover:bg-purple-50 disabled:opacity-35"
+                >
+                  Right
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedIds.length === 0}
+                  onClick={() => useKidCadStore.getState().alignSelected('z', 'min')}
+                  className="h-7 rounded-lg bg-white text-[10px] font-extrabold text-slate-700 ring-1 ring-slate-200 hover:bg-purple-50 disabled:opacity-35"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedIds.length === 0}
+                  onClick={() => useKidCadStore.getState().alignSelected('z', 'center')}
+                  className="h-7 rounded-lg bg-white text-[10px] font-extrabold text-slate-700 ring-1 ring-slate-200 hover:bg-purple-50 disabled:opacity-35"
+                >
+                  Center Z
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedIds.length === 0}
+                  onClick={() => useKidCadStore.getState().alignSelected('y', 'min')}
+                  className="h-7 rounded-lg bg-white text-[10px] font-extrabold text-slate-700 ring-1 ring-slate-200 hover:bg-purple-50 disabled:opacity-35"
+                >
+                  Floor
+                </button>
+              </div>
+            </div>
+
+            {/* Exact Position / Scale Inspector */}
+            {selectedObjs.length === 1 && (
+              <div className="flex flex-col gap-1.5 rounded-2xl bg-sky-50/70 p-2.5 ring-1 ring-sky-200">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-800">
+                  Exact Position & Scale
+                </span>
+                <div className="grid grid-cols-3 gap-1.5 text-[10px] font-extrabold text-slate-600">
+                  {(['X', 'Y (Up)', 'Z'] as const).map((label, idx) => (
+                    <label key={label} className="flex flex-col gap-0.5">
+                      <span>{label}</span>
+                      <input
+                        type="number"
+                        step={snapGrid || 0.5}
+                        value={Number(selectedObjs[0].position[idx].toFixed(1))}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isNaN(v)) return;
+                          const nextPos: [number, number, number] = [...selectedObjs[0].position];
+                          nextPos[idx] = v;
+                          useKidCadStore.getState().updateObject(selectedObjs[0].id, { position: nextPos });
+                        }}
+                        className="h-8 rounded-lg border border-sky-200 bg-white px-2 text-xs font-bold text-slate-800 outline-none focus:border-sky-500"
+                      />
+                    </label>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 text-[10px] font-extrabold text-slate-600">
+                  {(['Scale X', 'Scale Y', 'Scale Z'] as const).map((label, idx) => (
+                    <label key={label} className="flex flex-col gap-0.5">
+                      <span>{label}</span>
+                      <input
+                        type="number"
+                        step={0.1}
+                        min={0.1}
+                        value={Number(Math.abs(selectedObjs[0].scale[idx]).toFixed(2))}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isNaN(v) || v <= 0) return;
+                          const nextScale: [number, number, number] = [...selectedObjs[0].scale];
+                          const sign = nextScale[idx] < 0 ? -1 : 1;
+                          nextScale[idx] = Math.max(0.1, v) * sign;
+                          useKidCadStore.getState().updateObject(selectedObjs[0].id, { scale: nextScale });
+                        }}
+                        className="h-8 rounded-lg border border-sky-200 bg-white px-2 text-xs font-bold text-slate-800 outline-none focus:border-sky-500"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Grid Snapping */}
+            <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                Grid Snap
               </span>
               <div className="flex items-center gap-1">
                 {([1, 5, 0] as const).map((g) => (
@@ -257,7 +388,7 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
                     key={g}
                     type="button"
                     onClick={() => setSnapGrid(g)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-black ${
+                    className={`rounded-lg px-2.5 py-1 text-[10px] font-black ${
                       snapGrid === g
                         ? 'bg-slate-800 text-white'
                         : 'bg-white text-slate-500 hover:bg-slate-200'
@@ -268,9 +399,6 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
                 ))}
               </div>
             </div>
-            <p className="text-[11px] font-bold text-slate-500">
-              Tip: Select 2+ shapes (in <strong>Parts</strong> tab) to carve holes or merge!
-            </p>
           </div>
         )}
 

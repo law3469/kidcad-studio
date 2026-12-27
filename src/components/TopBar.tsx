@@ -32,6 +32,10 @@ export const TopBar: React.FC = () => {
   const setExportModalOpen = useKidCadStore((s) => s.setExportModalOpen);
   const setGalleryOpen = useKidCadStore((s) => s.setGalleryOpen);
   const gallery = useKidCadStore((s) => s.gallery);
+  const activeProjectTitle = useKidCadStore((s) => s.activeProjectTitle);
+  const setProjectTitle = useKidCadStore((s) => s.setProjectTitle);
+  const saveStatus = useKidCadStore((s) => s.saveStatus);
+  const cloudSyncState = useKidCadStore((s) => s.cloudSyncState);
 
   const [popoverOpen, setPopoverOpen] = useState(false);
   const popRef = useRef<HTMLDivElement | null>(null);
@@ -60,17 +64,48 @@ export const TopBar: React.FC = () => {
 
   return (
     <header className="relative z-40 flex h-[54px] w-full shrink-0 items-center justify-between gap-2 border-b-2 border-slate-200/80 bg-white/95 px-2.5 shadow-sm backdrop-blur sm:px-3.5">
-      {/* Left: Brand & Desktop Mode Switcher */}
-      <div className="flex min-w-0 items-center gap-2.5">
+      {/* Left: Brand, Project Title & Desktop Mode Switcher */}
+      <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
           onClick={() => setMode('home')}
-          className="toy-btn flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-br from-[#2B7DE9] to-[#7B2CBF] px-3 text-white shadow-toy"
-          title="Back to Home Modes"
+          className="toy-btn flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-br from-[#2B7DE9] to-[#7B2CBF] px-2.5 text-white shadow-toy sm:px-3"
+          title="Back to My Designs & Home"
         >
           <Box className="h-4.5 w-4.5 shrink-0" />
-          <span className="font-display text-base font-bold tracking-tight">KidCAD</span>
+          <span className="hidden font-display text-base font-bold tracking-tight sm:inline">
+            KidCAD
+          </span>
         </button>
+
+        {mode !== 'home' && (
+          <div className="hidden min-w-0 items-center gap-1.5 lg:flex">
+            <input
+              type="text"
+              value={activeProjectTitle}
+              onChange={(e) => setProjectTitle(e.target.value)}
+              maxLength={40}
+              aria-label="Design name"
+              className="h-8 w-36 rounded-lg border border-transparent bg-slate-100/80 px-2 font-display text-sm font-bold text-slate-800 outline-none focus:border-sky-400 focus:bg-white xl:w-44"
+            />
+            <span
+              title={
+                cloudSyncState === 'cloud'
+                  ? 'Auto-saved to Cloudflare D1 cloud'
+                  : 'Auto-saved in this browser'
+              }
+              className="whitespace-nowrap text-[10px] font-extrabold text-slate-400"
+            >
+              {saveStatus === 'saving'
+                ? 'Saving...'
+                : saveStatus === 'dirty'
+                ? '•'
+                : cloudSyncState === 'cloud'
+                ? 'Cloud ✓'
+                : 'Saved ✓'}
+            </span>
+          </div>
+        )}
 
         {mode !== 'home' && (
           <nav
@@ -79,14 +114,14 @@ export const TopBar: React.FC = () => {
           >
             {[
               { id: 'sketch', label: 'Sketch' },
-              { id: 'voxel', label: 'Blocks & Toys' },
-              { id: 'shape', label: 'Shape Lab' },
+              { id: 'voxel', label: 'Kits & Blocks' },
+              { id: 'shape', label: 'CAD Lab' },
             ].map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setMode(m.id as 'sketch' | 'voxel' | 'shape')}
-                className={`h-8 rounded-lg px-3 text-xs font-extrabold transition ${
+                className={`h-8 rounded-lg px-2.5 text-xs font-extrabold transition ${
                   mode === m.id
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'

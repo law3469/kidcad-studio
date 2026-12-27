@@ -150,6 +150,7 @@ export interface GalleryItem {
   thumbnail: string; // data URL
   bedId: BedPresetId;
   nozzleLimit: NozzleLimit;
+  colorMode?: MultiColorMode;
   mode: CreatorMode;
   objects: SceneObject[];
   sketch: SketchData;

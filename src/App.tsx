@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Boxes, ChevronDown, ChevronUp, PencilRuler, Shapes } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { HomeScreen } from './components/HomeScreen';
@@ -20,10 +20,28 @@ export const App: React.FC = () => {
   const mode = useKidCadStore((s) => s.mode);
   const setMode = useKidCadStore((s) => s.setMode);
   const toastMessage = useKidCadStore((s) => s.toastMessage);
+  const objects = useKidCadStore((s) => s.objects);
+  const activeProjectTitle = useKidCadStore((s) => s.activeProjectTitle);
+  const syncFromCloud = useKidCadStore((s) => s.syncFromCloud);
+  const autoSaveActiveProject = useKidCadStore((s) => s.autoSaveActiveProject);
 
   const [sketchTool, setSketchTool] = useState<SketchDrawTool>('star');
   const [mobileSketchView, setMobileSketchView] = useState<'2d' | '3d'>('2d');
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
+
+  // Sync saved designs from Cloudflare D1 (gracefully falls back to localStorage)
+  useEffect(() => {
+    void syncFromCloud();
+  }, [syncFromCloud]);
+
+  // Debounced auto-save whenever design changes inside the studio
+  useEffect(() => {
+    if (mode === 'home' || objects.length === 0) return;
+    const timer = setTimeout(() => {
+      void autoSaveActiveProject();
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, [mode, objects, activeProjectTitle, autoSaveActiveProject]);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#FFF9F0]">

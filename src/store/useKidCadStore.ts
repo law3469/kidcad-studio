@@ -17,6 +17,14 @@ import {
 import { BED_PRESETS, DEFAULT_SKETCH, FILAMENT_COLORS, VOXEL_SIZE_MM, hexDistance } from '../utils/constants';
 import { TOY_KITS } from '../utils/toyKits';
 import { sfx } from '../utils/sound';
+import * as THREE from 'three';
+import {
+  CloudSyncState,
+  deleteCloudDesign,
+  fetchCloudDesigns,
+  upsertCloudDesign,
+} from '../utils/cloudSync';
+import { buildWorldColoredParts } from '../utils/geometryBuilder';
 
 const GALLERY_STORAGE_KEY = 'kidcad_studio_gallery_v1';
 
@@ -117,6 +125,13 @@ interface KidCadState {
   clearConfirmOpen: boolean;
   gallery: GalleryItem[];
 
+  activeProjectId: string | null;
+  activeProjectTitle: string;
+  cloudSyncState: CloudSyncState;
+  lastSavedAt: number | null;
+  saveStatus: 'saved' | 'saving' | 'dirty';
+  workplaneY: number;
+
   toastMessage: string | null;
   pendingAutoDrop: number;
   pendingShrinkToFit: number;
@@ -142,6 +157,7 @@ interface KidCadState {
 
   setTransformMode: (m: TransformMode) => void;
   setSnapGrid: (g: 0 | 1 | 5) => void;
+  setWorkplaneY: (y: number) => void;
   toggleSound: () => void;
   triggerCameraReset: () => void;
   setExportModalOpen: (open: boolean) => void;
@@ -161,6 +177,8 @@ interface KidCadState {
   updateObject: (id: string, patch: Partial<SceneObject>, skipHistory?: boolean) => void;
   deleteSelected: () => void;
   duplicateSelected: () => void;
+  mirrorSelected: (axis: 'x' | 'y' | 'z') => void;
+  alignSelected: (axis: 'x' | 'y' | 'z', edge: 'min' | 'center' | 'max') => void;
   toggleHoleSelected: () => void;
   groupSelectedCsg: () => void;
   ungroupSelectedCsg: () => void;
@@ -184,10 +202,17 @@ interface KidCadState {
   updateSketch: (patch: Partial<SketchData>, skipHistory?: boolean) => void;
   syncSketchToScene: () => void;
 
-  // Gallery actions
-  saveToGallery: (title: string) => void;
+  // Project / Gallery / Cloud Sync actions
+  setProjectTitle: (title: string) => void;
+  startNewDesign: (title?: string) => void;
+  openStarterKit: (kitId: ToyKitId | 'keychain') => void;
+  saveToGallery: (title?: string) => void;
+  autoSaveActiveProject: () => Promise<void>;
+  syncFromCloud: () => Promise<void>;
   loadFromGallery: (id: string) => void;
+  duplicateGalleryItem: (id: string) => void;
   deleteFromGallery: (id: string) => void;
+  importDesignJson: (raw: string) => void;
 
   // Helpers
   getUsedColors: () => string[];
@@ -226,6 +251,13 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   pendingAutoDrop: 0,
   pendingShrinkToFit: 0,
   thumbnailGetter: null,
+
+  activeProjectId: null,
+  activeProjectTitle: 'Untitled Design',
+  cloudSyncState: 'checking',
+  lastSavedAt: null,
+  saveStatus: 'saved',
+  workplaneY: 0,
 
   past: [],
   future: [],
@@ -549,6 +581,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   updateObject: (id, patch, skipHistory = false) => {
     if (!skipHistory) get().pushHistory();
     set((s) => ({
+      saveStatus: 'dirty',
       objects: s.objects.map((o) => (o.id === id ? ({ ...o, ...patch } as SceneObject) : o)),
     }));
   },
@@ -561,7 +594,89 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     set({
       objects: objects.filter((o) => !selectedIds.includes(o.id)),
       selectedIds: [],
+      saveStatus: 'dirty',
     });
+  },
+
+  setWorkplaneY: (y) => {
+    if (get().soundEnabled) sfx.click();
+    set({ workplaneY: Math.max(0, Math.min(120, Number(y.toFixed(1)))) });
+  },
+
+  mirrorSelected: (axis) => {
+    const { selectedIds, objects } = get();
+    if (selectedIds.length === 0) return;
+    get().pushHistory();
+    const idx = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
+    if (get().soundEnabled) sfx.pop();
+    set({
+      saveStatus: 'dirty',
+      objects: objects.map((o) => {
+        if (!selectedIds.includes(o.id)) return o;
+        const nextScale: [number, number, number] = [...o.scale];
+        nextScale[idx] = -nextScale[idx];
+        return { ...o, scale: nextScale };
+      }),
+    });
+    get().showToast(`Mirrored across ${axis.toUpperCase()} axis!`);
+  },
+
+  alignSelected: (axis, edge) => {
+    const { selectedIds, objects } = get();
+    if (selectedIds.length === 0) return;
+    const targets = objects.filter((o) => selectedIds.includes(o.id));
+    if (targets.length === 0) return;
+
+    const boxes = new Map<string, THREE.Box3>();
+    const combined = new THREE.Box3();
+    for (const obj of targets) {
+      const b = new THREE.Box3();
+      const parts = buildWorldColoredParts(obj);
+      for (const p of parts) {
+        p.geometry.computeBoundingBox();
+        if (p.geometry.boundingBox) b.union(p.geometry.boundingBox);
+        p.geometry.dispose();
+      }
+      if (!b.isEmpty()) {
+        boxes.set(obj.id, b);
+        combined.union(b);
+      }
+    }
+    if (combined.isEmpty()) return;
+
+    const getAxisVal = (v: THREE.Vector3) => (axis === 'x' ? v.x : axis === 'y' ? v.y : v.z);
+    // Single selected shape aligns to bed center (X/Z=0, Y=0)
+    const targetVal =
+      targets.length === 1
+        ? 0
+        : edge === 'min'
+        ? getAxisVal(combined.min)
+        : edge === 'max'
+        ? getAxisVal(combined.max)
+        : (getAxisVal(combined.min) + getAxisVal(combined.max)) / 2;
+
+    get().pushHistory();
+    if (get().soundEnabled) sfx.snap();
+    set({
+      saveStatus: 'dirty',
+      objects: objects.map((o) => {
+        const b = boxes.get(o.id);
+        if (!b) return o;
+        const cur =
+          edge === 'min'
+            ? getAxisVal(b.min)
+            : edge === 'max'
+            ? getAxisVal(b.max)
+            : (getAxisVal(b.min) + getAxisVal(b.max)) / 2;
+        const delta = targetVal - cur;
+        const nextPos: [number, number, number] = [...o.position];
+        if (axis === 'x') nextPos[0] += delta;
+        else if (axis === 'y') nextPos[1] += delta;
+        else nextPos[2] += delta;
+        return { ...o, position: nextPos };
+      }),
+    });
+    get().showToast(`Aligned ${axis.toUpperCase()} (${edge})!`);
   },
 
   duplicateSelected: () => {
@@ -937,25 +1052,169 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     set({ objects: nextObjects });
   },
 
-  saveToGallery: (title) => {
-    const { thumbnailGetter, bedId, nozzleLimit, mode, objects, sketch, gallery } = get();
+  setProjectTitle: (title) => {
+    set({ activeProjectTitle: title, saveStatus: 'dirty' });
+  },
+
+  startNewDesign: (title = 'Untitled Design') => {
+    const newId = genId('proj');
+    if (get().soundEnabled) sfx.pop();
+    set({
+      activeProjectId: newId,
+      activeProjectTitle: title,
+      mode: 'shape',
+      objects: [],
+      selectedIds: [],
+      past: [],
+      future: [],
+      workplaneY: 0,
+      saveStatus: 'saved',
+    });
+  },
+
+  openStarterKit: (kitId) => {
+    const newId = genId('proj');
+    if (kitId === 'keychain') {
+      if (get().soundEnabled) sfx.success();
+      set({
+        activeProjectId: newId,
+        activeProjectTitle: 'My Keychain',
+        mode: 'sketch',
+        objects: [],
+        selectedIds: [],
+        sketch: JSON.parse(JSON.stringify(DEFAULT_SKETCH)),
+        past: [],
+        future: [],
+        workplaneY: 0,
+        saveStatus: 'dirty',
+      });
+      get().syncSketchToScene();
+      return;
+    }
+    const kit = TOY_KITS.find((k) => k.id === kitId);
+    set({
+      activeProjectId: newId,
+      activeProjectTitle: kit ? `My ${kit.name}` : 'My Toy',
+      mode: 'voxel',
+      voxelSubTab: 'toys',
+      objects: [],
+      selectedIds: [],
+      past: [],
+      future: [],
+      workplaneY: 0,
+      saveStatus: 'dirty',
+    });
+    get().loadToyKit(kitId, true);
+  },
+
+  autoSaveActiveProject: async () => {
+    const {
+      activeProjectId,
+      activeProjectTitle,
+      bedId,
+      nozzleLimit,
+      colorMode,
+      mode,
+      objects,
+      sketch,
+      gallery,
+      thumbnailGetter,
+    } = get();
+    if (mode === 'home' || objects.length === 0) return;
+
+    const id = activeProjectId ?? genId('proj');
+    set({ saveStatus: 'saving', activeProjectId: id });
     const thumbnail = thumbnailGetter ? thumbnailGetter() : '';
+    const now = Date.now();
+    const existing = gallery.find((g) => g.id === id);
+
     const item: GalleryItem = {
-      id: genId('gal'),
-      title: title.trim() || `Creation ${gallery.length + 1}`,
-      savedAt: Date.now(),
+      id,
+      title: activeProjectTitle.trim() || 'Untitled Design',
+      savedAt: now,
+      thumbnail: thumbnail || existing?.thumbnail || '',
+      bedId,
+      nozzleLimit,
+      colorMode,
+      mode,
+      objects: JSON.parse(JSON.stringify(objects)),
+      sketch: JSON.parse(JSON.stringify(sketch)),
+    };
+
+    const next = [item, ...gallery.filter((g) => g.id !== id)].slice(0, 40);
+    saveGalleryToStorage(next);
+    set({ gallery: next, lastSavedAt: now });
+
+    const synced = await upsertCloudDesign(item);
+    set({
+      saveStatus: 'saved',
+      cloudSyncState: synced ? 'cloud' : get().cloudSyncState === 'checking' ? 'local' : get().cloudSyncState,
+    });
+  },
+
+  syncFromCloud: async () => {
+    const { state, items } = await fetchCloudDesigns();
+    if (state === 'cloud') {
+      // Merge cloud items with any unsynced local items by id (newest savedAt wins)
+      const map = new Map<string, GalleryItem>();
+      for (const local of get().gallery) map.set(local.id, local);
+      for (const remote of items) {
+        const prev = map.get(remote.id);
+        if (!prev || remote.savedAt >= prev.savedAt) {
+          map.set(remote.id, remote);
+        }
+      }
+      const merged = Array.from(map.values())
+        .sort((a, b) => b.savedAt - a.savedAt)
+        .slice(0, 50);
+      saveGalleryToStorage(merged);
+      set({ gallery: merged, cloudSyncState: 'cloud' });
+    } else {
+      set({ cloudSyncState: 'local' });
+    }
+  },
+
+  saveToGallery: (title) => {
+    const {
+      activeProjectId,
+      activeProjectTitle,
+      thumbnailGetter,
+      bedId,
+      nozzleLimit,
+      colorMode,
+      mode,
+      objects,
+      sketch,
+      gallery,
+    } = get();
+    const id = activeProjectId ?? genId('proj');
+    const finalTitle = (title ?? activeProjectTitle).trim() || `Creation ${gallery.length + 1}`;
+    const thumbnail = thumbnailGetter ? thumbnailGetter() : '';
+    const now = Date.now();
+    const item: GalleryItem = {
+      id,
+      title: finalTitle,
+      savedAt: now,
       thumbnail,
       bedId,
       nozzleLimit,
+      colorMode,
       mode: mode === 'home' ? 'shape' : mode,
       objects: JSON.parse(JSON.stringify(objects)),
       sketch: JSON.parse(JSON.stringify(sketch)),
     };
-    const next = [item, ...gallery].slice(0, 24);
+    const next = [item, ...gallery.filter((g) => g.id !== id)].slice(0, 40);
     saveGalleryToStorage(next);
+    void upsertCloudDesign(item);
     if (get().soundEnabled) sfx.success();
-    set({ gallery: next });
-    get().showToast(`Saved "${item.title}" to My Creations!`);
+    set({
+      gallery: next,
+      activeProjectId: id,
+      activeProjectTitle: finalTitle,
+      lastSavedAt: now,
+      saveStatus: 'saved',
+    });
+    get().showToast(`Saved "${item.title}"!`);
   },
 
   loadFromGallery: (id) => {
@@ -964,22 +1223,77 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     get().pushHistory();
     if (get().soundEnabled) sfx.success();
     set({
+      activeProjectId: item.id,
+      activeProjectTitle: item.title,
       bedId: item.bedId,
       nozzleLimit: item.nozzleLimit,
-      mode: item.mode,
+      colorMode: item.colorMode ?? (item.nozzleLimit > 1 ? 'ams' : 'parts'),
+      mode: item.mode === 'home' ? 'shape' : item.mode,
       objects: JSON.parse(JSON.stringify(item.objects)),
       sketch: JSON.parse(JSON.stringify(item.sketch)),
       selectedIds: [],
       galleryOpen: false,
+      saveStatus: 'saved',
+      lastSavedAt: item.savedAt,
     });
-    get().showToast(`Loaded "${item.title}"!`);
+    get().showToast(`Opened "${item.title}"!`);
+  },
+
+  duplicateGalleryItem: (id) => {
+    const item = get().gallery.find((g) => g.id === id);
+    if (!item) return;
+    const copy: GalleryItem = {
+      ...JSON.parse(JSON.stringify(item)),
+      id: genId('proj'),
+      title: `${item.title} (Copy)`,
+      savedAt: Date.now(),
+    };
+    const next = [copy, ...get().gallery].slice(0, 40);
+    saveGalleryToStorage(next);
+    void upsertCloudDesign(copy);
+    if (get().soundEnabled) sfx.pop();
+    set({ gallery: next });
+    get().showToast(`Duplicated "${item.title}"!`);
   },
 
   deleteFromGallery: (id) => {
     const next = get().gallery.filter((g) => g.id !== id);
     saveGalleryToStorage(next);
+    void deleteCloudDesign(id);
     if (get().soundEnabled) sfx.erase();
-    set({ gallery: next });
+    set((s) => ({
+      gallery: next,
+      activeProjectId: s.activeProjectId === id ? null : s.activeProjectId,
+    }));
+  },
+
+  importDesignJson: (raw) => {
+    try {
+      const parsed = JSON.parse(raw) as Partial<GalleryItem>;
+      if (!parsed || !Array.isArray(parsed.objects)) {
+        get().showToast('Invalid .kidcad.json file.');
+        return;
+      }
+      const item: GalleryItem = {
+        id: genId('proj'),
+        title: parsed.title || 'Imported Design',
+        savedAt: Date.now(),
+        thumbnail: parsed.thumbnail || '',
+        bedId: parsed.bedId || 'toybox_luna',
+        nozzleLimit: parsed.nozzleLimit || 1,
+        colorMode: parsed.colorMode || 'parts',
+        mode: parsed.mode && parsed.mode !== 'home' ? parsed.mode : 'shape',
+        objects: parsed.objects as SceneObject[],
+        sketch: (parsed.sketch as SketchData) || DEFAULT_SKETCH,
+      };
+      const next = [item, ...get().gallery].slice(0, 40);
+      saveGalleryToStorage(next);
+      void upsertCloudDesign(item);
+      set({ gallery: next });
+      get().loadFromGallery(item.id);
+    } catch {
+      get().showToast('Could not read design file.');
+    }
   },
 
   getUsedColors: () => getUsedColorsFromObjects(get().objects),
