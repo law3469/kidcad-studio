@@ -102,19 +102,21 @@ export const App: React.FC = () => {
               {/* Main Visual Stage */}
               <section className="relative min-h-0 flex-1 overflow-hidden bg-[#E8F3FF]">
                 {mode === 'sketch' && mobileSketchView === '2d' ? (
-                  <div className="flex h-full w-full flex-col items-center justify-center px-5 pb-16 pt-2">
+                  <div className="relative flex h-full w-full flex-col items-center justify-center px-5 pb-4 pt-2">
+                    <div className="absolute right-2.5 top-2.5 z-20">
+                      <FloatingColorDock />
+                    </div>
                     <SketchPadCanvas tool={sketchTool} />
-                    <FloatingColorDock />
                   </div>
                 ) : (
                   <Viewport3D />
                 )}
               </section>
 
-              {/* Expandable Bottom Tool Sheet */}
+              {/* Zero-Scroll Bottom Dock + Expandable More Tools Sheet */}
               <div
-                className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-3xl border-t-2 border-slate-200 bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
-                  mobileSheetExpanded ? 'h-[268px]' : 'h-[144px]'
+                className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200/80 bg-white/98 shadow-[0_-10px_28px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
+                  mobileSheetExpanded ? 'h-[268px]' : 'h-[138px]'
                 }`}
               >
                 <button

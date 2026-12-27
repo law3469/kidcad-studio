@@ -387,10 +387,9 @@ const SceneController: React.FC<{
         orbitRef.current.update();
       }
     } else {
-      camera.position.set(dist * 0.78, dist * (isPortrait ? 0.8 : 0.68), dist * 0.92);
+      camera.position.set(dist * 0.78, dist * (isPortrait ? 0.78 : 0.68), dist * 0.92);
       if (orbitRef.current) {
-        const targetY = isPortrait ? -Math.min(bed.height * 0.08, 6) : Math.min(bed.height * 0.1, 12);
-        orbitRef.current.target.set(0, targetY, 0);
+        orbitRef.current.target.set(0, Math.min(bed.height * 0.06, 8), 0);
         orbitRef.current.update();
       }
     }
@@ -616,36 +615,24 @@ export const Viewport3D: React.FC = () => {
         <SceneController objectRefs={objectRefs} outOfBoundsIds={outOfBoundsIds} />
       </Canvas>
 
-      {/* Floating Top-Left Utility Pill */}
+      {/* Minimal Floating Top-Left Utility Pill */}
       <div className="pointer-events-auto absolute left-2.5 top-2.5 z-20 flex items-center gap-0.5 rounded-2xl bg-white/92 p-1 shadow-md ring-1 ring-slate-900/10 backdrop-blur sm:left-3 sm:top-3 sm:gap-1">
-        <button
-          type="button"
-          onClick={undo}
-          disabled={past.length === 0}
-          aria-label="Undo"
-          title="Undo"
-          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100 disabled:opacity-35"
-        >
-          <Undo2 className="h-4 w-4" />
-          <span className="hidden lg:inline">Undo</span>
-        </button>
         <button
           type="button"
           onClick={redo}
           disabled={future.length === 0}
           aria-label="Redo"
           title="Redo"
-          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100 disabled:opacity-35"
+          className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 disabled:opacity-35"
         >
           <Redo2 className="h-4 w-4" />
         </button>
-        <div className="mx-0.5 h-5 w-px bg-slate-200" />
         <button
           type="button"
           onClick={requestAutoDrop}
           aria-label="Auto-drop to bed"
           title="Auto-Drop to Bed (Y=0)"
-          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-sky-700 hover:bg-sky-50"
+          className="flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-sky-700 hover:bg-sky-50"
         >
           <ArrowDownToLine className="h-4 w-4" />
           <span className="hidden sm:inline">Drop</span>
@@ -655,7 +642,7 @@ export const Viewport3D: React.FC = () => {
           onClick={triggerCameraReset}
           aria-label="Reset camera"
           title="Reset Camera"
-          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100"
+          className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100"
         >
           <RotateCcw className="h-4 w-4" />
         </button>
@@ -665,53 +652,60 @@ export const Viewport3D: React.FC = () => {
           disabled={objects.length === 0}
           aria-label="Clear bed"
           title="Clear Bed"
-          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-rose-600 hover:bg-rose-50 disabled:opacity-35"
+          className="flex h-8 w-8 items-center justify-center rounded-xl text-rose-600 hover:bg-rose-50 disabled:opacity-35"
         >
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Floating Top-Right: 3D | 2D Layer View Toggle + Size Badge */}
-      <div className="pointer-events-auto absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5 sm:right-3 sm:top-3">
-        <div className="flex items-center rounded-xl bg-white/95 p-1 shadow-md ring-1 ring-slate-900/10 backdrop-blur">
-          <button
-            type="button"
-            onClick={() => {
-              setViewMode('3d');
-              setSliceHeightMm(null);
-            }}
-            className={`h-7 rounded-lg px-2.5 text-[11px] font-extrabold transition ${
-              viewMode === '3d' ? 'bg-[#2B7DE9] text-white shadow-sm' : 'text-slate-600'
-            }`}
-          >
-            3D
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('2d')}
-            className={`flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-extrabold transition ${
-              viewMode === '2d' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600'
-            }`}
-          >
-            <Layers className="h-3 w-3" />
-            2D
-          </button>
+      {/* Subtle Bottom-Left Size Badge */}
+      {objects.length > 0 && viewMode === '3d' && (
+        <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 flex items-center gap-1.5 rounded-xl bg-white/85 px-2.5 py-1 text-[10px] font-extrabold text-slate-600 shadow-sm ring-1 ring-slate-900/10 backdrop-blur sm:bottom-3 sm:left-3 sm:text-xs">
+          <span>
+            {stats.widthMm}×{stats.depthMm}×{stats.heightMm}mm
+          </span>
+          <span className="text-slate-300">|</span>
+          <span>~{stats.estimatedMinutes}m</span>
         </div>
+      )}
 
-        {objects.length > 0 && (
-          <div className="hidden items-center gap-1.5 rounded-xl bg-white/90 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 shadow-md ring-1 ring-slate-900/10 backdrop-blur sm:flex sm:text-xs">
-            <span>
-              {stats.widthMm}×{stats.depthMm}×{stats.heightMm}mm
-            </span>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-500">~{stats.estimatedMinutes}m</span>
-          </div>
-        )}
+      {/* Floating Right Vertical FAB Stack: Color Dot Popover + 3D/2D + Undo */}
+      <div className="pointer-events-auto absolute right-2.5 top-2.5 z-20 flex flex-col items-center gap-2 sm:right-3 sm:top-3">
+        <FloatingColorDock />
+
+        <button
+          type="button"
+          onClick={() => {
+            const next = viewMode === '3d' ? '2d' : '3d';
+            setViewMode(next);
+            if (next === '3d') setSliceHeightMm(null);
+          }}
+          aria-label="Toggle 2D layers and 3D view"
+          title={viewMode === '3d' ? 'Switch to 2D Layers' : 'Switch to 3D View'}
+          className={`toy-btn flex h-[42px] w-[42px] items-center justify-center rounded-2xl text-xs font-black shadow-lg ring-1 ring-slate-900/10 backdrop-blur ${
+            viewMode === '2d'
+              ? 'bg-slate-900 text-white'
+              : 'bg-white/95 text-slate-800'
+          }`}
+        >
+          {viewMode === '2d' ? '2D' : '3D'}
+        </button>
+
+        <button
+          type="button"
+          onClick={undo}
+          disabled={past.length === 0}
+          aria-label="Undo"
+          title="Undo"
+          className="toy-btn flex h-[42px] w-[42px] items-center justify-center rounded-2xl bg-white/95 text-slate-700 shadow-lg ring-1 ring-slate-900/10 backdrop-blur disabled:opacity-40"
+        >
+          <Undo2 className="h-4.5 w-4.5" />
+        </button>
       </div>
 
       {/* Live Layer Slice Slider (shown in 2D Layers mode whenever objects exist) */}
       {viewMode === '2d' && layerPlan.maxHeightMm > 0 && (
-        <div className="pointer-events-auto absolute bottom-[70px] left-1/2 z-20 flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 flex-col gap-1.5 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-xl ring-1 ring-slate-900/10 backdrop-blur">
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 flex-col gap-1.5 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-xl ring-1 ring-slate-900/10 backdrop-blur">
           <div className="flex items-center justify-between text-[11px] font-extrabold">
             <span className="flex items-center gap-1.5 text-slate-800">
               <Layers className="h-3.5 w-3.5 text-sky-600" />
@@ -755,7 +749,7 @@ export const Viewport3D: React.FC = () => {
         </div>
       )}
 
-      {/* Friendly Bounds Warning Banner (positioned below floating top row) */}
+      {/* Friendly Bounds Warning Banner */}
       {stats.outOfBounds && (
         <div className="pointer-events-auto absolute left-1/2 top-14 z-20 flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-red-300 bg-red-50/95 px-3.5 py-2 shadow-lg backdrop-blur">
           <div className="flex items-center gap-1.5 text-xs font-extrabold text-red-700">
@@ -772,9 +766,6 @@ export const Viewport3D: React.FC = () => {
           </button>
         </div>
       )}
-
-      {/* Floating Bottom-Center 9-Color Filament Dock */}
-      <FloatingColorDock />
     </div>
   );
 };

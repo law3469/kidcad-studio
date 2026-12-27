@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { FILAMENT_COLORS } from '../utils/constants';
 import { useKidCadStore } from '../store/useKidCadStore';
 
+/**
+ * Floating Color Dot button that opens a clean 3×3 filament swatch popover.
+ * Keeps the 3D build plate completely unobstructed on phones & desktops!
+ */
 export const FloatingColorDock: React.FC = () => {
   const activeColor = useKidCadStore((s) => s.activeColor);
   const nozzleLimit = useKidCadStore((s) => s.nozzleLimit);
@@ -13,11 +17,24 @@ export const FloatingColorDock: React.FC = () => {
   const getUsedColors = useKidCadStore((s) => s.getUsedColors);
   const setActiveColor = useKidCadStore((s) => s.setActiveColor);
 
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
   const usedColors = React.useMemo(() => getUsedColors(), [objects, getUsedColors]);
   const currentHex = activeColor.toUpperCase();
   const isStrict = colorMode === 'single' || colorMode === 'ams';
   const isOver = isStrict && usedColors.length > nozzleLimit;
   const limitReached = isStrict && usedColors.length >= nozzleLimit;
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (open && wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
 
   const handleClick = (hex: string, locked: boolean) => {
     if (locked) {
@@ -29,63 +46,95 @@ export const FloatingColorDock: React.FC = () => {
     } else {
       setActiveColor(hex);
     }
+    setOpen(false);
   };
 
   return (
-    <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-2xl bg-white/95 px-2.5 py-2 shadow-xl ring-1 ring-slate-900/10 backdrop-blur sm:gap-2.5 sm:px-3.5">
-      <div className="flex shrink-0 items-center gap-2">
-        {FILAMENT_COLORS.map((c) => {
-          const upper = c.hex.toUpperCase();
-          const isUsed = usedColors.includes(upper);
-          const isActive = currentHex === upper;
-          const locked = !isUsed && limitReached;
-
-          return (
-            <button
-              key={c.hex}
-              type="button"
-              onClick={() => handleClick(c.hex, locked)}
-              aria-label={`${c.name}${locked ? ' (locked by nozzle limit)' : ''}`}
-              title={
-                locked
-                  ? 'Nozzle limit reached! Switch to a higher nozzle count or recolor an existing part.'
-                  : `${c.name}${isUsed ? ' (in use)' : ''}`
-              }
-              className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-transform sm:h-9 sm:w-9 ${
-                isActive
-                  ? 'scale-105 ring-[3px] ring-sky-400 ring-offset-2 ring-offset-white'
-                  : 'ring-2 ring-slate-900/15 hover:scale-105'
-              } ${locked ? 'opacity-35 cursor-not-allowed' : 'cursor-pointer'}`}
-              style={{ backgroundColor: c.hex }}
-            >
-              {locked && (
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-slate-900/80 text-white">
-                  <Lock className="h-2.5 w-2.5" />
-                </span>
-              )}
-              {!locked && isUsed && (
-                <span
-                  className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
-                    upper === '#F8F9FA' ? 'bg-slate-600' : 'bg-emerald-500'
-                  }`}
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <span
-        className={`hidden shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-black sm:inline-flex ${
-          isOver
-            ? 'bg-red-100 text-red-700 ring-1 ring-red-300'
-            : limitReached
-            ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300'
-            : 'bg-sky-100 text-sky-800'
-        }`}
+    <div ref={wrapRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label="Pick filament color"
+        title="Filament Color"
+        className="toy-btn relative flex h-[42px] w-[42px] items-center justify-center rounded-2xl bg-white/95 shadow-lg ring-1 ring-slate-900/10 backdrop-blur"
       >
-        {usedColors.length} / {nozzleLimit}
-      </span>
+        <span
+          className="h-6 w-6 rounded-full border-[3px] border-white shadow-sm ring-1 ring-slate-900/20"
+          style={{ backgroundColor: activeColor }}
+        />
+        <span
+          className={`absolute -bottom-1 -right-1 rounded-full px-1 py-0.5 text-[8px] font-black leading-none text-white shadow ${
+            isOver ? 'bg-red-500' : limitReached ? 'bg-amber-500' : 'bg-sky-600'
+          }`}
+        >
+          {usedColors.length}
+        </span>
+      </button>
+
+      {open && (
+        <div className="absolute right-[52px] top-0 z-40 w-[166px] rounded-2xl border border-slate-200 bg-white/98 p-2.5 shadow-2xl backdrop-blur">
+          <div className="mb-2 flex items-center justify-between px-0.5">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+              Filaments
+            </span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[9px] font-black ${
+                isOver
+                  ? 'bg-red-100 text-red-700'
+                  : limitReached
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-sky-100 text-sky-800'
+              }`}
+            >
+              {isStrict ? `${usedColors.length}/${nozzleLimit}` : `${usedColors.length} used`}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {FILAMENT_COLORS.map((c) => {
+              const upper = c.hex.toUpperCase();
+              const isUsed = usedColors.includes(upper);
+              const isActive = currentHex === upper;
+              const slotIdx = usedColors.indexOf(upper);
+              const locked = !isUsed && limitReached;
+
+              return (
+                <button
+                  key={c.hex}
+                  type="button"
+                  onClick={() => handleClick(c.hex, locked)}
+                  aria-label={`${c.name}${locked ? ' (locked by nozzle limit)' : ''}`}
+                  title={
+                    locked
+                      ? 'Nozzle limit reached! Switch to Separate Parts or raise nozzle count.'
+                      : `${c.name}${slotIdx >= 0 ? ` (T${slotIdx})` : ''}`
+                  }
+                  className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition-transform ${
+                    isActive
+                      ? 'scale-105 ring-[3px] ring-sky-400 ring-offset-2 ring-offset-white'
+                      : 'ring-2 ring-slate-900/15 hover:scale-105'
+                  } ${locked ? 'cursor-not-allowed opacity-35' : 'cursor-pointer'}`}
+                  style={{ backgroundColor: c.hex }}
+                >
+                  {locked && (
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-slate-900/80 text-white">
+                      <Lock className="h-2.5 w-2.5" />
+                    </span>
+                  )}
+                  {!locked && slotIdx >= 0 && (
+                    <span
+                      className={`absolute -bottom-1 -right-1 rounded bg-slate-900/85 px-1 text-[8px] font-black leading-tight text-white`}
+                    >
+                      T{slotIdx}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
