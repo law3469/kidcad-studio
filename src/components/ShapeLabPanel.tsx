@@ -8,6 +8,7 @@ import {
   Expand,
   Group,
   Hexagon,
+  Link2,
   Move,
   RotateCw,
   Scissors,
@@ -22,14 +23,15 @@ import { useKidCadStore } from '../store/useKidCadStore';
 import { PrimitiveType } from '../types/scene';
 
 const PRIMITIVES: { type: PrimitiveType; label: string; icon: React.ReactNode }[] = [
-  { type: 'box', label: 'Box', icon: <Box className="h-5 w-5" /> },
-  { type: 'sphere', label: 'Sphere', icon: <Circle className="h-5 w-5" /> },
-  { type: 'cylinder', label: 'Cylinder', icon: <Cylinder className="h-5 w-5" /> },
-  { type: 'cone', label: 'Cone', icon: <Triangle className="h-5 w-5" /> },
-  { type: 'torus', label: 'Torus', icon: <Circle className="h-5 w-5 stroke-[3]" /> },
-  { type: 'pyramid', label: 'Pyramid', icon: <Hexagon className="h-5 w-5" /> },
-  { type: 'star', label: 'Star', icon: <Star className="h-5 w-5" /> },
-  { type: 'text', label: '3D Text', icon: <Type className="h-5 w-5" /> },
+  { type: 'box', label: 'Box', icon: <Box className="h-4 w-4" /> },
+  { type: 'sphere', label: 'Sphere', icon: <Circle className="h-4 w-4" /> },
+  { type: 'cylinder', label: 'Cyl', icon: <Cylinder className="h-4 w-4" /> },
+  { type: 'cone', label: 'Cone', icon: <Triangle className="h-4 w-4" /> },
+  { type: 'torus', label: 'Torus', icon: <Circle className="h-4 w-4 stroke-[3]" /> },
+  { type: 'pyramid', label: 'Pyramid', icon: <Hexagon className="h-4 w-4" /> },
+  { type: 'star', label: 'Star', icon: <Star className="h-4 w-4" /> },
+  { type: 'hinge', label: 'Hinge', icon: <Link2 className="h-4 w-4" /> },
+  { type: 'text', label: 'Text', icon: <Type className="h-4 w-4" /> },
 ];
 
 type ShapeTab = 'add' | 'edit' | 'parts';
@@ -60,17 +62,17 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
 
   const pickTab = (next: ShapeTab) => {
     setTab(next);
-    onSubTabChange?.();
+    if (next === 'parts') onSubTabChange?.();
   };
 
   return (
     <div className="flex h-full w-full flex-col bg-white">
-      {/* 3 Clean Contextual Tabs — Zero Nested Scrolling! */}
-      <div className="grid shrink-0 grid-cols-3 gap-1 border-b border-slate-100 p-2.5">
+      {/* Compact 3-Tab Header */}
+      <div className="grid shrink-0 grid-cols-3 gap-1 border-b border-slate-100 px-2.5 py-2">
         <button
           type="button"
           onClick={() => pickTab('add')}
-          className={`h-10 rounded-xl text-xs font-extrabold transition ${
+          className={`h-9 rounded-xl text-xs font-extrabold transition ${
             tab === 'add'
               ? 'bg-[#2B7DE9] text-white shadow-sm'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -81,7 +83,7 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
         <button
           type="button"
           onClick={() => pickTab('edit')}
-          className={`h-10 rounded-xl text-xs font-extrabold transition ${
+          className={`h-9 rounded-xl text-xs font-extrabold transition ${
             tab === 'edit'
               ? 'bg-[#7B2CBF] text-white shadow-sm'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -92,7 +94,7 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
         <button
           type="button"
           onClick={() => pickTab('parts')}
-          className={`h-10 rounded-xl text-xs font-extrabold transition ${
+          className={`h-9 rounded-xl text-xs font-extrabold transition ${
             tab === 'parts'
               ? 'bg-slate-800 text-white shadow-sm'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -102,28 +104,122 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
         </button>
       </div>
 
-      {/* Single Clean Scroll Body */}
-      <div className="nice-scroll flex flex-1 flex-col gap-3 overflow-y-auto p-3.5">
-        {tab === 'add' && (
-          <>
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-              Tap a Shape to Add
-            </span>
-            <div className="grid grid-cols-4 gap-2">
+      {/* Primary Action Strip — ALWAYS visible immediately without scrolling! */}
+      {tab !== 'parts' && (
+        <div className="shrink-0 border-b border-slate-100 px-2.5 py-2">
+          {tab === 'add' ? (
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 md:grid md:grid-cols-3 md:overflow-visible">
               {PRIMITIVES.map((p) => (
                 <button
                   key={p.type}
                   type="button"
                   onClick={() => addPrimitive(p.type, p.type === 'text' ? customText : undefined)}
-                  className="toy-btn flex h-16 flex-col items-center justify-center gap-1 rounded-2xl bg-sky-50 text-[11px] font-extrabold text-sky-900 hover:bg-sky-100"
+                  className={`toy-btn flex h-12 min-w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-extrabold ${
+                    p.type === 'hinge'
+                      ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 ring-1 ring-emerald-200'
+                      : 'bg-sky-50 text-sky-900 hover:bg-sky-100'
+                  }`}
                 >
                   {p.icon}
                   <span>{p.label}</span>
                 </button>
               ))}
             </div>
+          ) : (
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 md:grid md:grid-cols-4 md:overflow-visible">
+              <button
+                type="button"
+                onClick={() => setTransformMode('translate')}
+                className={`toy-btn flex h-12 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
+                  transformMode === 'translate'
+                    ? 'bg-[#2B7DE9] text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                <Move className="h-4 w-4" />
+                Move
+              </button>
+              <button
+                type="button"
+                onClick={() => setTransformMode('scale')}
+                className={`toy-btn flex h-12 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
+                  transformMode === 'scale'
+                    ? 'bg-[#2B7DE9] text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                <Expand className="h-4 w-4" />
+                Scale
+              </button>
+              <button
+                type="button"
+                onClick={() => setTransformMode('rotate')}
+                className={`toy-btn flex h-12 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
+                  transformMode === 'rotate'
+                    ? 'bg-[#2B7DE9] text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                <RotateCw className="h-4 w-4" />
+                Rotate
+              </button>
+              <button
+                type="button"
+                disabled={selectedIds.length === 0}
+                onClick={toggleHoleSelected}
+                className={`toy-btn flex h-12 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold disabled:opacity-35 ${
+                  anyHole ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                <Scissors className="h-4 w-4" />
+                {anyHole ? 'Solid' : 'Hole'}
+              </button>
+              <button
+                type="button"
+                disabled={selectedIds.length < 2}
+                onClick={groupSelectedCsg}
+                className="toy-btn flex h-12 min-w-[56px] shrink-0 flex-col items-center justify-center rounded-xl bg-[#7B2CBF] text-[10px] font-extrabold text-white shadow-sm disabled:opacity-35"
+              >
+                <Group className="h-4 w-4" />
+                Merge
+              </button>
+              <button
+                type="button"
+                disabled={!canUngroup}
+                onClick={ungroupSelectedCsg}
+                className="toy-btn flex h-12 min-w-[56px] shrink-0 flex-col items-center justify-center rounded-xl bg-purple-100 text-[10px] font-extrabold text-purple-900 disabled:opacity-35"
+              >
+                <Ungroup className="h-4 w-4" />
+                Split
+              </button>
+              <button
+                type="button"
+                disabled={selectedIds.length === 0}
+                onClick={duplicateSelected}
+                className="toy-btn flex h-12 min-w-[48px] shrink-0 flex-col items-center justify-center rounded-xl bg-sky-100 text-[10px] font-extrabold text-sky-800 disabled:opacity-35"
+              >
+                <Copy className="h-4 w-4" />
+                Copy
+              </button>
+              <button
+                type="button"
+                disabled={selectedIds.length === 0}
+                onClick={deleteSelected}
+                className="toy-btn flex h-12 min-w-[48px] shrink-0 flex-col items-center justify-center rounded-xl bg-rose-100 text-[10px] font-extrabold text-rose-700 disabled:opacity-35"
+              >
+                <Trash2 className="h-4 w-4" />
+                Del
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
-            <div className="flex items-center gap-2 pt-1">
+      {/* Extra Details (desktop or expanded mobile sheet) */}
+      <div className="nice-scroll flex flex-1 flex-col gap-3 overflow-y-auto p-3">
+        {tab === 'add' && (
+          <>
+            <div className="flex items-center gap-2">
               <input
                 type="text"
                 maxLength={10}
@@ -141,146 +237,41 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
               </button>
             </div>
 
-            <div className="mt-auto rounded-2xl bg-slate-50 p-3 text-xs font-bold text-slate-600 ring-1 ring-slate-200">
-              New shapes automatically appear beside existing parts so nothing overlaps! Switch to{' '}
-              <span className="font-extrabold text-purple-700">Edit & CSG</span> to carve holes or
-              merge.
+            <div className="rounded-2xl bg-emerald-50 p-3 text-xs font-bold text-emerald-900 ring-1 ring-emerald-200">
+              <strong>Pro Tip:</strong> Drop a <span className="font-extrabold">Hinge</span> link
+              between two shapes and hit <span className="font-extrabold">Merge</span> to invent
+              your own articulating toy!
             </div>
           </>
         )}
 
         {tab === 'edit' && (
-          <>
-            <div className="flex flex-col gap-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                  Transform
-                </span>
-                <div className="flex items-center gap-1">
-                  {([1, 5, 0] as const).map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setSnapGrid(g)}
-                      className={`rounded-lg px-2 py-0.5 text-[10px] font-black ${
-                        snapGrid === g
-                          ? 'bg-slate-800 text-white'
-                          : 'bg-white text-slate-500 hover:bg-slate-200'
-                      }`}
-                    >
-                      {g === 0 ? 'Off' : `${g}mm`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setTransformMode('translate')}
-                  className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl text-[11px] font-extrabold ${
-                    transformMode === 'translate'
-                      ? 'bg-[#2B7DE9] text-white shadow-sm'
-                      : 'bg-white text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <Move className="h-4 w-4" />
-                  Move
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTransformMode('scale')}
-                  className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl text-[11px] font-extrabold ${
-                    transformMode === 'scale'
-                      ? 'bg-[#2B7DE9] text-white shadow-sm'
-                      : 'bg-white text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <Expand className="h-4 w-4" />
-                  Scale
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTransformMode('rotate')}
-                  className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl text-[11px] font-extrabold ${
-                    transformMode === 'rotate'
-                      ? 'bg-[#2B7DE9] text-white shadow-sm'
-                      : 'bg-white text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <RotateCw className="h-4 w-4" />
-                  Rotate
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+            <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                Boolean Magic (CSG)
+                Grid Snapping
               </span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={selectedIds.length === 0}
-                  onClick={toggleHoleSelected}
-                  className={`toy-btn flex h-12 items-center justify-center gap-1.5 rounded-2xl text-xs font-extrabold disabled:opacity-35 ${
-                    anyHole
-                      ? 'bg-slate-800 text-white shadow-toy'
-                      : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
-                  }`}
-                >
-                  <Scissors className="h-4 w-4" />
-                  {anyHole ? 'Make Solid' : 'Make Hole'}
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedIds.length < 2}
-                  onClick={groupSelectedCsg}
-                  className="toy-btn flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-[#7B2CBF] text-xs font-extrabold text-white shadow-toy hover:bg-purple-800 disabled:opacity-35"
-                >
-                  <Group className="h-4 w-4" />
-                  Merge ({selectedIds.length})
-                </button>
-                <button
-                  type="button"
-                  disabled={!canUngroup}
-                  onClick={ungroupSelectedCsg}
-                  className="toy-btn flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-purple-100 text-xs font-extrabold text-purple-900 hover:bg-purple-200 disabled:opacity-35"
-                >
-                  <Ungroup className="h-4 w-4" />
-                  Ungroup
-                </button>
-                <div className="grid grid-cols-2 gap-1.5">
+              <div className="flex items-center gap-1">
+                {([1, 5, 0] as const).map((g) => (
                   <button
+                    key={g}
                     type="button"
-                    disabled={selectedIds.length === 0}
-                    onClick={duplicateSelected}
-                    aria-label="Duplicate selected"
-                    title="Duplicate"
-                    className="toy-btn flex h-11 items-center justify-center rounded-2xl bg-sky-100 text-sky-800 hover:bg-sky-200 disabled:opacity-35"
+                    onClick={() => setSnapGrid(g)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-black ${
+                      snapGrid === g
+                        ? 'bg-slate-800 text-white'
+                        : 'bg-white text-slate-500 hover:bg-slate-200'
+                    }`}
                   >
-                    <Copy className="h-4 w-4" />
+                    {g === 0 ? 'Off' : `${g}mm`}
                   </button>
-                  <button
-                    type="button"
-                    disabled={selectedIds.length === 0}
-                    onClick={deleteSelected}
-                    aria-label="Delete selected"
-                    title="Delete"
-                    className="toy-btn flex h-11 items-center justify-center rounded-2xl bg-rose-100 text-rose-700 hover:bg-rose-200 disabled:opacity-35"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                ))}
               </div>
             </div>
-
-            {selectedIds.length === 0 && (
-              <div className="mt-auto rounded-2xl bg-amber-50 p-3 text-xs font-bold text-amber-800 ring-1 ring-amber-200">
-                Tap a shape on the bed (or pick multiple in <strong>Parts</strong>) to edit or
-                merge!
-              </div>
-            )}
-          </>
+            <p className="text-[11px] font-bold text-slate-500">
+              Tip: Select 2+ shapes (in <strong>Parts</strong> tab) to carve holes or merge!
+            </p>
+          </div>
         )}
 
         {tab === 'parts' && (

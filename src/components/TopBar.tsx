@@ -22,6 +22,8 @@ export const TopBar: React.FC = () => {
   const bedId = useKidCadStore((s) => s.bedId);
   const setBedId = useKidCadStore((s) => s.setBedId);
   const nozzleLimit = useKidCadStore((s) => s.nozzleLimit);
+  const colorMode = useKidCadStore((s) => s.colorMode);
+  const setColorMode = useKidCadStore((s) => s.setColorMode);
   const requestNozzleLimit = useKidCadStore((s) => s.requestNozzleLimit);
   const objects = useKidCadStore((s) => s.objects);
   const getUsedColors = useKidCadStore((s) => s.getUsedColors);
@@ -36,8 +38,15 @@ export const TopBar: React.FC = () => {
 
   const usedCount = React.useMemo(() => getUsedColors().length, [objects, getUsedColors]);
   const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
-  const isOver = usedCount > nozzleLimit;
-  const isFull = usedCount >= nozzleLimit;
+  const isStrict = colorMode === 'single' || colorMode === 'ams';
+  const isOver = isStrict && usedCount > nozzleLimit;
+  const isFull = isStrict && usedCount >= nozzleLimit;
+  const modeShort =
+    colorMode === 'parts'
+      ? 'Parts'
+      : colorMode === 'layers'
+      ? 'Layers'
+      : `${usedCount}/${nozzleLimit}`;
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -111,16 +120,16 @@ export const TopBar: React.FC = () => {
               }`}
             />
             <span className="sm:hidden">
-              {bed.shortName} • {usedCount}/{nozzleLimit}
+              {bed.shortName} • {modeShort}
             </span>
             <span className="hidden sm:inline">
-              {bed.name} • {usedCount}/{nozzleLimit} Colors
+              {bed.name} • {nozzleLimit}N ({modeShort})
             </span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
           </button>
 
           {popoverOpen && (
-            <div className="fixed right-2.5 top-[60px] z-50 w-[290px] rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-2xl sm:absolute sm:right-0 sm:top-12">
+            <div className="fixed right-2.5 top-[60px] z-50 w-[300px] rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-2xl sm:absolute sm:right-0 sm:top-12">
               <div className="mb-3 flex items-center justify-between">
                 <span className="font-display text-base font-bold text-slate-900">
                   Printer Settings
@@ -149,10 +158,38 @@ export const TopBar: React.FC = () => {
                 >
                   {BED_PRESETS.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.name} ({b.badge})
+                      {b.name} ({b.badge}, {b.defaultNozzles}N)
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Multi-Color Print Strategy */}
+              <div className="mb-3">
+                <span className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Color Print Mode
+                </span>
+                <div className="grid grid-cols-2 gap-1">
+                  {[
+                    { id: 'single' as const, label: '1 Nozzle Only' },
+                    { id: 'parts' as const, label: 'Separate Parts' },
+                    { id: 'layers' as const, label: 'Swap by Layer' },
+                    { id: 'ams' as const, label: 'Multi-Nozzle / AMS' },
+                  ].map((cm) => (
+                    <button
+                      key={cm.id}
+                      type="button"
+                      onClick={() => setColorMode(cm.id)}
+                      className={`h-8 rounded-xl px-2 text-[11px] font-extrabold transition ${
+                        colorMode === cm.id
+                          ? 'bg-sky-600 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {cm.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Nozzle Color Limit */}
@@ -160,7 +197,7 @@ export const TopBar: React.FC = () => {
                 <div className="mb-1.5 flex items-center justify-between">
                   <span className="flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                     <Palette className="h-3.5 w-3.5 text-purple-600" />
-                    Nozzle Colors
+                    Nozzles
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
@@ -171,7 +208,9 @@ export const TopBar: React.FC = () => {
                         : 'bg-emerald-100 text-emerald-800'
                     }`}
                   >
-                    {usedCount} / {nozzleLimit} used
+                    {colorMode === 'parts' || colorMode === 'layers'
+                      ? `${usedCount} colors (${colorMode})`
+                      : `${usedCount} / ${nozzleLimit} used`}
                   </span>
                 </div>
                 <div className="grid grid-cols-5 gap-1">

@@ -96,11 +96,7 @@ export const App: React.FC = () => {
               {/* Expandable Bottom Tool Sheet */}
               <div
                 className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-3xl border-t-2 border-slate-200 bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
-                  mobileSheetExpanded
-                    ? 'h-[268px]'
-                    : mode === 'sketch'
-                    ? 'h-[138px]'
-                    : 'h-[108px]'
+                  mobileSheetExpanded ? 'h-[268px]' : 'h-[144px]'
                 }`}
               >
                 <button

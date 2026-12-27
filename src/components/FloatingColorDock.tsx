@@ -6,6 +6,7 @@ import { useKidCadStore } from '../store/useKidCadStore';
 export const FloatingColorDock: React.FC = () => {
   const activeColor = useKidCadStore((s) => s.activeColor);
   const nozzleLimit = useKidCadStore((s) => s.nozzleLimit);
+  const colorMode = useKidCadStore((s) => s.colorMode);
   const objects = useKidCadStore((s) => s.objects);
   const selectedIds = useKidCadStore((s) => s.selectedIds);
   const recolorSelected = useKidCadStore((s) => s.recolorSelected);
@@ -14,8 +15,9 @@ export const FloatingColorDock: React.FC = () => {
 
   const usedColors = React.useMemo(() => getUsedColors(), [objects, getUsedColors]);
   const currentHex = activeColor.toUpperCase();
-  const isOver = usedColors.length > nozzleLimit;
-  const limitReached = usedColors.length >= nozzleLimit;
+  const isStrict = colorMode === 'single' || colorMode === 'ams';
+  const isOver = isStrict && usedColors.length > nozzleLimit;
+  const limitReached = isStrict && usedColors.length >= nozzleLimit;
 
   const handleClick = (hex: string, locked: boolean) => {
     if (locked) {

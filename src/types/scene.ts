@@ -2,6 +2,7 @@ export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape';
 export type VoxelSubTab = 'blocks' | 'toys';
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type NozzleLimit = 1 | 2 | 3 | 4 | 9;
+export type MultiColorMode = 'single' | 'parts' | 'layers' | 'ams';
 export type BedPresetId = 'toybox_alpha' | 'toybox_luna' | 'standard';
 
 export interface BedPreset {
@@ -11,6 +12,7 @@ export interface BedPreset {
   width: number; // X mm
   depth: number; // Z mm in Three.js (Y in slicer)
   height: number; // Y mm in Three.js (Z in slicer)
+  defaultNozzles: NozzleLimit;
   badge: string;
 }
 
@@ -28,6 +30,7 @@ export type PrimitiveType =
   | 'torus'
   | 'pyramid'
   | 'star'
+  | 'hinge'
   | 'text';
 
 export type VoxelKind = 'cube' | 'wedge' | 'brick';
@@ -64,9 +67,19 @@ export interface SketchData {
   physicalWidth: number; // mm target width on print bed
 }
 
-export type ToyKitId = 'car' | 'buddy' | 'rocket';
+export type ToyKitId = 'gator' | 'snake' | 'car' | 'buddy' | 'rocket';
 
 export type ToyPartKind =
+  | 'gator_head'
+  | 'gator_body_front'
+  | 'gator_body_mid'
+  | 'gator_tail_1'
+  | 'gator_tail_2'
+  | 'gator_tail_tip'
+  | 'gator_leg'
+  | 'snake_head'
+  | 'snake_seg'
+  | 'snake_tail'
   | 'car_chassis'
   | 'car_wheel'
   | 'car_cabin'

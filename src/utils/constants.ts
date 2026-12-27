@@ -26,6 +26,7 @@ export const BED_PRESETS: BedPreset[] = [
     width: 70,
     depth: 80,
     height: 90,
+    defaultNozzles: 1,
     badge: '70×80×90 mm',
   },
   {
@@ -35,6 +36,7 @@ export const BED_PRESETS: BedPreset[] = [
     width: 110,
     depth: 110,
     height: 120,
+    defaultNozzles: 1,
     badge: '110×110×120 mm',
   },
   {
@@ -44,6 +46,7 @@ export const BED_PRESETS: BedPreset[] = [
     width: 220,
     depth: 220,
     height: 250,
+    defaultNozzles: 4,
     badge: '220×220×250 mm',
   },
 ];

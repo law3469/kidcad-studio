@@ -4,6 +4,7 @@ import {
   CreatorMode,
   CsgGroupObject,
   GalleryItem,
+  MultiColorMode,
   NozzleLimit,
   PrimitiveType,
   SceneObject,
@@ -13,7 +14,7 @@ import {
   VoxelKind,
   VoxelObject,
 } from '../types/scene';
-import { DEFAULT_SKETCH, FILAMENT_COLORS, VOXEL_SIZE_MM, hexDistance } from '../utils/constants';
+import { BED_PRESETS, DEFAULT_SKETCH, FILAMENT_COLORS, VOXEL_SIZE_MM, hexDistance } from '../utils/constants';
 import { TOY_KITS } from '../utils/toyKits';
 import { sfx } from '../utils/sound';
 
@@ -98,6 +99,7 @@ interface KidCadState {
 
   bedId: BedPresetId;
   nozzleLimit: NozzleLimit;
+  colorMode: MultiColorMode;
   pendingNozzlePrompt: PendingNozzlePrompt | null;
   activeColor: string;
 
@@ -132,6 +134,7 @@ interface KidCadState {
   setGravityCheck: (enabled: boolean) => void;
 
   setBedId: (id: BedPresetId) => void;
+  setColorMode: (mode: MultiColorMode) => void;
   requestNozzleLimit: (limit: NozzleLimit) => void;
   confirmAutoMergeColors: () => void;
   dismissNozzlePrompt: () => void;
@@ -200,9 +203,10 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   gravityCheck: true,
 
   bedId: 'toybox_luna',
-  nozzleLimit: 4,
+  nozzleLimit: 1,
+  colorMode: 'parts',
   pendingNozzlePrompt: null,
-  activeColor: FILAMENT_COLORS[0].hex, // Red
+  activeColor: FILAMENT_COLORS[3].hex, // Green (great default for gator!)
 
   objects: [],
   selectedIds: [],
@@ -231,7 +235,6 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     if (s.soundEnabled) sfx.click();
     set({ mode, selectedIds: [] });
     if (mode === 'sketch') {
-      // Ensure sketch object exists in scene
       const hasSketch = get().objects.some((o) => o.kind === 'sketch');
       if (!hasSketch) {
         get().syncSketchToScene();
@@ -265,8 +268,35 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   },
 
   setBedId: (bedId) => {
+    const preset = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
     if (get().soundEnabled) sfx.click();
-    set({ bedId });
+    const nextLimit = preset.defaultNozzles;
+    const nextColorMode: MultiColorMode = nextLimit > 1 ? 'ams' : 'parts';
+    set({ bedId, nozzleLimit: nextLimit, colorMode: nextColorMode });
+    get().showToast(
+      `${preset.name}: defaulted to ${nextLimit} nozzle${nextLimit > 1 ? 's' : ''} (${
+        nextLimit > 1 ? 'Multi-color AMS' : 'Separate Parts / Layers'
+      })`
+    );
+  },
+
+  setColorMode: (colorMode) => {
+    if (get().soundEnabled) sfx.click();
+    const preset = BED_PRESETS.find((b) => b.id === get().bedId) ?? BED_PRESETS[1];
+    if (colorMode === 'single') {
+      set({ colorMode });
+      get().requestNozzleLimit(preset.defaultNozzles);
+    } else if (colorMode === 'ams') {
+      set({ colorMode, nozzleLimit: Math.max(get().nozzleLimit, preset.defaultNozzles, 4) as NozzleLimit });
+    } else {
+      // 'parts' or 'layers' unlocks multi-color printing on single-nozzle printers!
+      set({ colorMode });
+      get().showToast(
+        colorMode === 'parts'
+          ? 'Separate Parts mode: each color exports as its own printable STL!'
+          : 'Layer Swap mode: swap filament color at layer heights!'
+      );
+    }
   },
 
   requestNozzleLimit: (targetLimit) => {
@@ -955,9 +985,11 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   getUsedColors: () => getUsedColorsFromObjects(get().objects),
 
   canUseColor: (hex) => {
+    const { colorMode, nozzleLimit } = get();
+    if (colorMode === 'parts' || colorMode === 'layers') return true;
     const upper = hex.toUpperCase();
     const used = get().getUsedColors();
     if (used.includes(upper)) return true;
-    return used.length < get().nozzleLimit;
+    return used.length < nozzleLimit;
   },
 }));

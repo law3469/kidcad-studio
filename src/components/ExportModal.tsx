@@ -91,8 +91,18 @@ export const ExportModal: React.FC = () => {
     }
   };
 
+  const colorMode = useKidCadStore((s) => s.colorMode);
   const autoMergeCurrentToNozzleLimit = useKidCadStore((s) => s.autoMergeCurrentToNozzleLimit);
-  const overNozzleLimit = stats.colorCount > nozzleLimit;
+  const isStrict = colorMode === 'single' || colorMode === 'ams';
+  const overNozzleLimit = isStrict && stats.colorCount > nozzleLimit;
+  const colorModeLabel =
+    colorMode === 'parts'
+      ? 'Separate Parts'
+      : colorMode === 'layers'
+      ? 'Swap by Layer'
+      : colorMode === 'ams'
+      ? `Multi-Nozzle (${nozzleLimit}N)`
+      : `Single Nozzle (${nozzleLimit}N)`;
 
   return (
     <div
@@ -109,7 +119,9 @@ export const ExportModal: React.FC = () => {
             </div>
             <div>
               <h2 className="font-display text-2xl font-bold text-slate-900">Export / Print</h2>
-              <p className="text-xs font-bold text-slate-500">Target printer: {bed.name}</p>
+              <p className="text-xs font-bold text-slate-500">
+                {bed.name} • {colorModeLabel}
+              </p>
             </div>
           </div>
           <button
@@ -149,7 +161,7 @@ export const ExportModal: React.FC = () => {
                 overNozzleLimit ? 'text-amber-800' : 'text-slate-800'
               }`}
             >
-              {stats.colorCount} / {nozzleLimit}
+              {isStrict ? `${stats.colorCount} / ${nozzleLimit}` : `${stats.colorCount} (${colorMode})`}
             </div>
           </div>
           <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-slate-200">
@@ -193,6 +205,20 @@ export const ExportModal: React.FC = () => {
             >
               Auto-merge to {nozzleLimit}
             </button>
+          </div>
+        )}
+
+        {colorMode === 'layers' && stats.colorCount > 1 && (
+          <div className="mb-4 rounded-2xl border-2 border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900">
+            <strong>Swap by Layer:</strong> Start printing with the base filament color, then pause
+            & swap to the raised color once the base finishes.
+          </div>
+        )}
+
+        {colorMode === 'parts' && stats.colorCount > 1 && (
+          <div className="mb-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900">
+            <strong>Separate Parts:</strong> Use the <em>Export by Color ZIP</em> button below to
+            print each filament color cleanly on your {bed.name}!
           </div>
         )}
 
