@@ -1,0 +1,568 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, ThreeEvent, useThree } from '@react-three/fiber';
+import { OrbitControls, TransformControls, Text, Grid } from '@react-three/drei';
+import * as THREE from 'three';
+import { AlertTriangle, Maximize2 } from 'lucide-react';
+import { useKidCadStore } from '../store/useKidCadStore';
+import { BED_PRESETS, VOXEL_SIZE_MM } from '../utils/constants';
+import {
+  buildCsgGroupGeometry,
+  buildPrimitiveGeometry,
+  buildSketchColoredParts,
+  buildToyPartGeometry,
+  buildVoxelGeometry,
+} from '../utils/geometryBuilder';
+import { SceneObject, VoxelObject } from '../types/scene';
+import { computePrintStats } from '../utils/exportPipeline';
+
+/**
+ * Helper to determine if a voxel has solid support straight down to Y=0.
+ */
+function getFloatingVoxelIds(objects: SceneObject[]): Set<string> {
+  const voxels = objects.filter((o): o is VoxelObject => o.kind === 'voxel');
+  const posSet = new Set(voxels.map((v) => `${v.gridPos[0]},${v.gridPos[1]},${v.gridPos[2]}`));
+  const floating = new Set<string>();
+  for (const v of voxels) {
+    const [gx, gy, gz] = v.gridPos;
+    if (gy <= 0) continue;
+    let supported = false;
+    // Direct column support check
+    let curY = gy - 1;
+    while (curY >= 0) {
+      if (!posSet.has(`${gx},${curY},${gz}`)) {
+        supported = false;
+        break;
+      }
+      if (curY === 0) supported = true;
+      curY--;
+    }
+    if (!supported) floating.add(v.id);
+  }
+  return floating;
+}
+
+const SceneObjectMesh: React.FC<{
+  obj: SceneObject;
+  isSelected: boolean;
+  isOutOfBounds: boolean;
+  isFloating: boolean;
+  onRef?: (id: string, grp: THREE.Group | null) => void;
+}> = ({ obj, isSelected, isOutOfBounds, isFloating, onRef }) => {
+  const mode = useKidCadStore((s) => s.mode);
+  const voxelTool = useKidCadStore((s) => s.voxelTool);
+  const voxelSubTab = useKidCadStore((s) => s.voxelSubTab);
+  const gravityCheck = useKidCadStore((s) => s.gravityCheck);
+  const selectObject = useKidCadStore((s) => s.selectObject);
+  const placeVoxel = useKidCadStore((s) => s.placeVoxel);
+  const removeVoxel = useKidCadStore((s) => s.removeVoxel);
+  const paintVoxel = useKidCadStore((s) => s.paintVoxel);
+  const recolorSelected = useKidCadStore((s) => s.recolorSelected);
+  const activeColor = useKidCadStore((s) => s.activeColor);
+
+  const groupRef = useRef<THREE.Group | null>(null);
+
+  useEffect(() => {
+    onRef?.(obj.id, groupRef.current);
+    return () => onRef?.(obj.id, null);
+  }, [obj.id, onRef]);
+
+  // Build geometries memoized cleanly
+  const singleGeo = useMemo(() => {
+    if (obj.kind === 'primitive') return buildPrimitiveGeometry(obj.primitiveType, obj.text);
+    if (obj.kind === 'voxel') return buildVoxelGeometry(obj.voxelKind, obj.voxelSize);
+    if (obj.kind === 'toy_part') return buildToyPartGeometry(obj.partKind);
+    if (obj.kind === 'csg_group') return buildCsgGroupGeometry(obj);
+    return null;
+  }, [
+    obj.kind,
+    obj.kind === 'primitive' ? obj.primitiveType : null,
+    obj.kind === 'primitive' ? obj.text : null,
+    obj.kind === 'voxel' ? obj.voxelKind : null,
+    obj.kind === 'voxel' ? obj.voxelSize : null,
+    obj.kind === 'toy_part' ? obj.partKind : null,
+    obj.kind === 'csg_group' ? JSON.stringify(obj.children) : null,
+  ]);
+
+  const sketchParts = useMemo(() => {
+    if (obj.kind !== 'sketch') return [];
+    return buildSketchColoredParts(obj.sketch);
+  }, [obj.kind, obj.kind === 'sketch' ? obj.sketch : null]);
+
+  useEffect(() => {
+    return () => {
+      singleGeo?.dispose();
+    };
+  }, [singleGeo]);
+
+  useEffect(() => {
+    return () => {
+      sketchParts.forEach((p) => p.geometry.dispose());
+    };
+  }, [sketchParts]);
+
+  const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+
+    if (mode === 'voxel' && voxelSubTab === 'blocks' && obj.kind === 'voxel') {
+      if (e.button === 2 || voxelTool === 'erase') {
+        removeVoxel(obj.id);
+        return;
+      }
+      if (voxelTool === 'paint') {
+        paintVoxel(obj.id);
+        return;
+      }
+      // Place adjacent voxel along clicked face normal
+      const n = e.face?.normal;
+      if (n) {
+        const worldNormal = n.clone().applyEuler(new THREE.Euler(...obj.rotation)).round();
+        const nextPos: [number, number, number] = [
+          obj.gridPos[0] + Math.round(worldNormal.x),
+          Math.max(0, obj.gridPos[1] + Math.round(worldNormal.y)),
+          obj.gridPos[2] + Math.round(worldNormal.z),
+        ];
+        placeVoxel(nextPos);
+      }
+      return;
+    }
+
+    if (mode === 'voxel' && voxelSubTab === 'toys' && obj.kind === 'toy_part') {
+      selectObject(obj.id, false);
+      recolorSelected(activeColor);
+      return;
+    }
+
+    selectObject(obj.id, e.shiftKey);
+  };
+
+  const handleContextMenu = (e: ThreeEvent<MouseEvent>) => {
+    if (mode === 'voxel' && voxelSubTab === 'blocks' && obj.kind === 'voxel') {
+      e.stopPropagation();
+      e.nativeEvent.preventDefault();
+      removeVoxel(obj.id);
+    }
+  };
+
+  const showFloatingWarn = gravityCheck && isFloating && obj.kind === 'voxel';
+  const emissiveColor = isOutOfBounds
+    ? '#EF4444'
+    : showFloatingWarn
+    ? '#F59E0B'
+    : isSelected
+    ? '#38BDF8'
+    : '#000000';
+  const emissiveIntensity = isOutOfBounds ? 0.55 : showFloatingWarn ? 0.45 : isSelected ? 0.22 : 0;
+
+  return (
+    <group
+      ref={groupRef}
+      position={obj.position}
+      rotation={obj.rotation}
+      scale={obj.scale}
+      onPointerDown={handlePointerDown}
+      onContextMenu={handleContextMenu}
+    >
+      {obj.kind === 'sketch' ? (
+        sketchParts.map((part, idx) => (
+          <mesh key={idx} geometry={part.geometry} castShadow receiveShadow>
+            <meshStandardMaterial
+              color={part.color}
+              roughness={0.38}
+              metalness={0.05}
+              emissive={emissiveColor}
+              emissiveIntensity={emissiveIntensity}
+            />
+          </mesh>
+        ))
+      ) : singleGeo ? (
+        <mesh geometry={singleGeo} castShadow receiveShadow>
+          {obj.isHole ? (
+            <meshStandardMaterial
+              color="#94A3B8"
+              transparent
+              opacity={0.45}
+              roughness={0.6}
+              wireframe={false}
+              emissive={isSelected ? '#38BDF8' : '#475569'}
+              emissiveIntensity={isSelected ? 0.3 : 0.1}
+            />
+          ) : (
+            <meshStandardMaterial
+              color={obj.color}
+              roughness={0.36}
+              metalness={0.06}
+              emissive={emissiveColor}
+              emissiveIntensity={emissiveIntensity}
+            />
+          )}
+        </mesh>
+      ) : null}
+
+      {/* Hole outline ring indicator */}
+      {obj.isHole && singleGeo && (
+        <mesh geometry={singleGeo}>
+          <meshBasicMaterial color="#0EA5E9" wireframe transparent opacity={0.35} />
+        </mesh>
+      )}
+    </group>
+  );
+};
+
+const PrintBedMesh: React.FC<{ width: number; depth: number; height: number }> = ({
+  width,
+  depth,
+  height,
+}) => {
+  const mode = useKidCadStore((s) => s.mode);
+  const voxelSubTab = useKidCadStore((s) => s.voxelSubTab);
+  const voxelTool = useKidCadStore((s) => s.voxelTool);
+  const placeVoxel = useKidCadStore((s) => s.placeVoxel);
+  const selectObject = useKidCadStore((s) => s.selectObject);
+
+  const handleBedClick = (e: ThreeEvent<PointerEvent>) => {
+    if (e.button === 2) return;
+    e.stopPropagation();
+    if (mode === 'voxel' && voxelSubTab === 'blocks' && voxelTool === 'place') {
+      const gx = Math.round(e.point.x / VOXEL_SIZE_MM);
+      const gz = Math.round(e.point.z / VOXEL_SIZE_MM);
+      placeVoxel([gx, 0, gz]);
+      return;
+    }
+    selectObject(null);
+  };
+
+  return (
+    <group>
+      {/* Solid Bed Plate */}
+      <mesh
+        position={[0, -1.2, 0]}
+        receiveShadow
+        onPointerDown={handleBedClick}
+      >
+        <boxGeometry args={[width, 2.4, depth]} />
+        <meshStandardMaterial color="#F1F5F9" roughness={0.65} metalness={0.05} />
+      </mesh>
+
+      {/* Bed Rim */}
+      <mesh position={[0, -2.6, 0]}>
+        <boxGeometry args={[width + 6, 1.4, depth + 6]} />
+        <meshStandardMaterial color="#CBD5E1" roughness={0.5} />
+      </mesh>
+
+      {/* Millimeter Grid */}
+      <Grid
+        position={[0, 0.03, 0]}
+        args={[width, depth]}
+        cellSize={mode === 'voxel' ? VOXEL_SIZE_MM : 5}
+        cellThickness={0.6}
+        cellColor="#CBD5E1"
+        sectionSize={mode === 'voxel' ? VOXEL_SIZE_MM * 2 : 10}
+        sectionThickness={1.2}
+        sectionColor="#94A3B8"
+        fadeDistance={400}
+        infiniteGrid={false}
+      />
+
+      {/* Subtle Boundary Volume Wireframe */}
+      <lineSegments position={[0, height / 2, 0]}>
+        <edgesGeometry args={[new THREE.BoxGeometry(width, height, depth)]} />
+        <lineBasicMaterial color="#60A5FA" transparent opacity={0.28} />
+      </lineSegments>
+
+      {/* Subtle corner vertical posts */}
+      {[
+        [-width / 2, -depth / 2],
+        [width / 2, -depth / 2],
+        [-width / 2, depth / 2],
+        [width / 2, depth / 2],
+      ].map(([cx, cz], i) => (
+        <mesh key={i} position={[cx, 3, cz]}>
+          <boxGeometry args={[1.4, 6, 1.4]} />
+          <meshStandardMaterial color="#3B82F6" />
+        </mesh>
+      ))}
+
+      {/* FRONT label */}
+      <Text
+        position={[0, 0.15, depth / 2 + 5]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={Math.max(4, Math.min(7, width * 0.055))}
+        color="#64748B"
+        anchorX="center"
+        anchorY="middle"
+      >
+        FRONT
+      </Text>
+    </group>
+  );
+};
+
+const SceneController: React.FC<{
+  objectRefs: React.MutableRefObject<Record<string, THREE.Group | null>>;
+  outOfBoundsIds: Set<string>;
+}> = ({ objectRefs, outOfBoundsIds }) => {
+  const { camera, gl, scene } = useThree();
+  const orbitRef = useRef<any>(null);
+
+  const bedId = useKidCadStore((s) => s.bedId);
+  const mode = useKidCadStore((s) => s.mode);
+  const objects = useKidCadStore((s) => s.objects);
+  const selectedIds = useKidCadStore((s) => s.selectedIds);
+  const transformMode = useKidCadStore((s) => s.transformMode);
+  const snapGrid = useKidCadStore((s) => s.snapGrid);
+  const updateObject = useKidCadStore((s) => s.updateObject);
+  const pushHistory = useKidCadStore((s) => s.pushHistory);
+  const cameraResetTrigger = useKidCadStore((s) => s.cameraResetTrigger);
+  const pendingAutoDrop = useKidCadStore((s) => s.pendingAutoDrop);
+  const pendingShrinkToFit = useKidCadStore((s) => s.pendingShrinkToFit);
+  const setThumbnailGetter = useKidCadStore((s) => s.setThumbnailGetter);
+  const showToast = useKidCadStore((s) => s.showToast);
+
+  const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
+
+  // Register thumbnail snapshot function
+  useEffect(() => {
+    setThumbnailGetter(() => {
+      gl.render(scene, camera);
+      return gl.domElement.toDataURL('image/jpeg', 0.65);
+    });
+    return () => setThumbnailGetter(null);
+  }, [gl, scene, camera, setThumbnailGetter]);
+
+  // Camera reset or bed size change
+  useEffect(() => {
+    const dist = Math.max(bed.width, bed.depth) * 1.35;
+    camera.position.set(dist * 0.85, dist * 0.72, dist * 0.95);
+    if (orbitRef.current) {
+      orbitRef.current.target.set(0, Math.min(bed.height * 0.14, 18), 0);
+      orbitRef.current.update();
+    }
+  }, [cameraResetTrigger, bed.width, bed.depth, bed.height, camera]);
+
+  // Auto-Drop selected (or all) objects flush to Y = 0
+  useEffect(() => {
+    if (pendingAutoDrop === 0) return;
+    const targets = selectedIds.length > 0 ? selectedIds : objects.map((o) => o.id);
+    if (targets.length === 0) return;
+    const timer = setTimeout(() => {
+      for (const id of targets) {
+        const grp = objectRefs.current[id];
+        if (!grp) continue;
+        grp.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(grp);
+        if (!box.isEmpty()) {
+          const dy = -box.min.y;
+          if (Math.abs(dy) > 0.05) {
+            const obj = useKidCadStore.getState().objects.find((o) => o.id === id);
+            if (obj) {
+              updateObject(
+                id,
+                { position: [obj.position[0], obj.position[1] + dy, obj.position[2]] },
+                true
+              );
+            }
+          }
+        }
+      }
+    }, 30);
+    return () => clearTimeout(timer);
+  }, [pendingAutoDrop]);
+
+  // Shrink to fit current bed preset
+  useEffect(() => {
+    if (pendingShrinkToFit === 0) return;
+    const stateObjs = useKidCadStore.getState().objects;
+    if (stateObjs.length === 0) return;
+
+    const totalBox = new THREE.Box3();
+    for (const o of stateObjs) {
+      const grp = objectRefs.current[o.id];
+      if (!grp) continue;
+      grp.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(grp);
+      if (!b.isEmpty()) totalBox.union(b);
+    }
+    if (totalBox.isEmpty()) return;
+
+    const size = new THREE.Vector3();
+    totalBox.getSize(size);
+    const pad = 0.88;
+    const sx = (bed.width * pad) / Math.max(size.x, 0.01);
+    const sz = (bed.depth * pad) / Math.max(size.z, 0.01);
+    const sy = (bed.height * pad) / Math.max(size.y, 0.01);
+    const factor = Math.min(1, sx, sy, sz);
+
+    pushHistory();
+    const center = new THREE.Vector3();
+    totalBox.getCenter(center);
+
+    for (const o of stateObjs) {
+      const nextPos: [number, number, number] = [
+        (o.position[0] - center.x) * factor,
+        (o.position[1] - totalBox.min.y) * factor,
+        (o.position[2] - center.z) * factor,
+      ];
+      const nextScale: [number, number, number] = [
+        o.scale[0] * factor,
+        o.scale[1] * factor,
+        o.scale[2] * factor,
+      ];
+      updateObject(o.id, { position: nextPos, scale: nextScale }, true);
+    }
+    showToast(`Shrunk model (${Math.round(factor * 100)}%) to fit ${bed.name}!`);
+  }, [pendingShrinkToFit]);
+
+  const floatingIds = useMemo(() => getFloatingVoxelIds(objects), [objects]);
+
+  const primarySelectedId = selectedIds.length === 1 ? selectedIds[0] : null;
+  const primarySelectedObj = objects.find((o) => o.id === primarySelectedId);
+  const showGizmo =
+    mode === 'shape' &&
+    primarySelectedId &&
+    primarySelectedObj &&
+    objectRefs.current[primarySelectedId];
+
+  return (
+    <>
+      <color attach="background" args={['#E8F3FF']} />
+      <hemisphereLight args={['#FFFFFF', '#CBD5E1', 0.95]} />
+      <directionalLight
+        position={[90, 140, 80]}
+        intensity={1.15}
+        castShadow
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
+        shadow-camera-near={10}
+        shadow-camera-far={400}
+        shadow-camera-left={-130}
+        shadow-camera-right={130}
+        shadow-camera-top={130}
+        shadow-camera-bottom={-130}
+      />
+      <directionalLight position={[-80, 60, -60]} intensity={0.35} color="#DBEAFE" />
+
+      <PrintBedMesh width={bed.width} depth={bed.depth} height={bed.height} />
+
+      {objects.map((obj) => (
+        <SceneObjectMesh
+          key={obj.id}
+          obj={obj}
+          isSelected={selectedIds.includes(obj.id)}
+          isOutOfBounds={outOfBoundsIds.has(obj.id)}
+          isFloating={floatingIds.has(obj.id)}
+          onRef={(id, grp) => {
+            objectRefs.current[id] = grp;
+          }}
+        />
+      ))}
+
+      {showGizmo && (
+        <TransformControls
+          object={objectRefs.current[primarySelectedId]!}
+          mode={transformMode}
+          translationSnap={snapGrid > 0 ? snapGrid : null}
+          rotationSnap={snapGrid > 0 ? THREE.MathUtils.degToRad(15) : null}
+          scaleSnap={snapGrid > 0 ? 0.1 : null}
+          onMouseDown={() => {
+            if (orbitRef.current) orbitRef.current.enabled = false;
+            pushHistory();
+          }}
+          onMouseUp={() => {
+            if (orbitRef.current) orbitRef.current.enabled = true;
+            const grp = objectRefs.current[primarySelectedId];
+            if (!grp) return;
+            updateObject(
+              primarySelectedId,
+              {
+                position: [
+                  Number(grp.position.x.toFixed(2)),
+                  Number(grp.position.y.toFixed(2)),
+                  Number(grp.position.z.toFixed(2)),
+                ],
+                rotation: [
+                  Number(grp.rotation.x.toFixed(4)),
+                  Number(grp.rotation.y.toFixed(4)),
+                  Number(grp.rotation.z.toFixed(4)),
+                ],
+                scale: [
+                  Number(Math.max(0.1, grp.scale.x).toFixed(3)),
+                  Number(Math.max(0.1, grp.scale.y).toFixed(3)),
+                  Number(Math.max(0.1, grp.scale.z).toFixed(3)),
+                ],
+              },
+              true
+            );
+          }}
+        />
+      )}
+
+      <OrbitControls
+        ref={orbitRef}
+        makeDefault
+        enableDamping
+        dampingFactor={0.08}
+        maxPolarAngle={Math.PI / 2 - 0.03}
+        minDistance={25}
+        maxDistance={420}
+      />
+    </>
+  );
+};
+
+export const Viewport3D: React.FC = () => {
+  const objectRefs = useRef<Record<string, THREE.Group | null>>({});
+  const objects = useKidCadStore((s) => s.objects);
+  const bedId = useKidCadStore((s) => s.bedId);
+  const requestShrinkToFit = useKidCadStore((s) => s.requestShrinkToFit);
+  const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
+
+  const stats = useMemo(() => computePrintStats(objects, bed), [objects, bed]);
+  const outOfBoundsIds = useMemo(
+    () => new Set(stats.outOfBoundsIds),
+    [stats.outOfBoundsIds]
+  );
+
+  return (
+    <div
+      className="relative h-full w-full overflow-hidden bg-[#E8F3FF]"
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <Canvas
+        shadows
+        gl={{ preserveDrawingBuffer: true, antialias: true }}
+        camera={{ fov: 40, near: 0.5, far: 1200, position: [120, 100, 140] }}
+      >
+        <SceneController objectRefs={objectRefs} outOfBoundsIds={outOfBoundsIds} />
+      </Canvas>
+
+      {/* Friendly Bounds Warning Banner */}
+      {stats.outOfBounds && (
+        <div className="pointer-events-auto absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-red-300 bg-red-50/95 px-4 py-2.5 shadow-lg backdrop-blur">
+          <div className="flex items-center gap-2 text-sm font-extrabold text-red-700">
+            <AlertTriangle className="h-5 w-5 shrink-0" />
+            <span>Whoa! Too big for the {bed.name} — click Shrink to Fit!</span>
+          </div>
+          <button
+            type="button"
+            onClick={requestShrinkToFit}
+            className="toy-btn flex h-9 items-center gap-1.5 rounded-xl bg-red-600 px-3 text-xs font-extrabold text-white shadow hover:bg-red-700"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+            Shrink to Fit
+          </button>
+        </div>
+      )}
+
+      {/* Subtle Live Size Badge */}
+      {objects.length > 0 && (
+        <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-xl bg-white/85 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm backdrop-blur">
+          <span>
+            Size: {stats.widthMm} × {stats.depthMm} × {stats.heightMm} mm
+          </span>
+          <span className="text-slate-300">|</span>
+          <span>~{stats.estimatedMinutes} min</span>
+        </div>
+      )}
+    </div>
+  );
+};

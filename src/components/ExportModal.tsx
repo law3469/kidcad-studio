@@ -1,0 +1,260 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Box,
+  Clock,
+  Download,
+  FileArchive,
+  Layers,
+  Palette,
+  Printer,
+  X,
+} from 'lucide-react';
+import { useKidCadStore } from '../store/useKidCadStore';
+import { BED_PRESETS, getColorName } from '../utils/constants';
+import {
+  computePrintStats,
+  export3MF,
+  exportMergedSTL,
+  exportOBJ,
+  exportSTLsByColorZip,
+  triggerDownload,
+} from '../utils/exportPipeline';
+import { sfx } from '../utils/sound';
+
+export const ExportModal: React.FC = () => {
+  const open = useKidCadStore((s) => s.exportModalOpen);
+  const setOpen = useKidCadStore((s) => s.setExportModalOpen);
+  const objects = useKidCadStore((s) => s.objects);
+  const bedId = useKidCadStore((s) => s.bedId);
+  const nozzleLimit = useKidCadStore((s) => s.nozzleLimit);
+  const soundEnabled = useKidCadStore((s) => s.soundEnabled);
+  const showToast = useKidCadStore((s) => s.showToast);
+
+  const [filename, setFilename] = useState('my-kidcad-toy');
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
+  const stats = useMemo(() => (open ? computePrintStats(objects, bed) : null), [open, objects, bed]);
+
+  if (!open || !stats) return null;
+
+  const cleanName = (filename.trim() || 'kidcad-toy').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+  const handleExportSTL = () => {
+    setBusy('stl');
+    setTimeout(() => {
+      const blob = exportMergedSTL(objects);
+      setBusy(null);
+      if (!blob) return showToast('Nothing to export yet!');
+      triggerDownload(blob, `${cleanName}.stl`);
+      if (soundEnabled) sfx.success();
+      showToast('Downloaded STL file!');
+    }, 20);
+  };
+
+  const handleExportOBJ = () => {
+    setBusy('obj');
+    setTimeout(() => {
+      const blob = exportOBJ(objects);
+      setBusy(null);
+      if (!blob) return showToast('Nothing to export yet!');
+      triggerDownload(blob, `${cleanName}.obj`);
+      if (soundEnabled) sfx.success();
+      showToast('Downloaded OBJ file!');
+    }, 20);
+  };
+
+  const handleExport3MF = async () => {
+    setBusy('3mf');
+    try {
+      const blob = await export3MF(objects, cleanName);
+      if (!blob) return showToast('Nothing to export yet!');
+      triggerDownload(blob, `${cleanName}.3mf`);
+      if (soundEnabled) sfx.success();
+      showToast('Downloaded color-preserving 3MF!');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleExportColorZip = async () => {
+    setBusy('zip');
+    try {
+      const blob = await exportSTLsByColorZip(objects, cleanName);
+      if (!blob) return showToast('Nothing to export yet!');
+      triggerDownload(blob, `${cleanName}_by_color.zip`);
+      if (soundEnabled) sfx.success();
+      showToast('Downloaded multi-color STL ZIP!');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-lg rounded-3xl border-4 border-white bg-[#FFF9F0] p-6 shadow-2xl">
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500 text-white shadow">
+              <Printer className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="font-display text-2xl font-bold text-slate-900">Export / Print</h2>
+              <p className="text-xs font-bold text-slate-500">Target printer: {bed.name}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-200 text-slate-700 hover:bg-slate-300"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Print Summary */}
+        <div className="mb-4 grid grid-cols-3 gap-2">
+          <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-slate-200">
+            <Box className="mx-auto mb-1 h-4 w-4 text-sky-600" />
+            <div className="text-[10px] font-extrabold uppercase text-slate-400">Size (mm)</div>
+            <div className="font-display text-sm font-bold text-slate-800">
+              {stats.widthMm}×{stats.depthMm}×{stats.heightMm}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-slate-200">
+            <Palette className="mx-auto mb-1 h-4 w-4 text-purple-600" />
+            <div className="text-[10px] font-extrabold uppercase text-slate-400">Colors</div>
+            <div className="font-display text-sm font-bold text-slate-800">
+              {stats.colorCount} / {nozzleLimit}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-slate-200">
+            <Clock className="mx-auto mb-1 h-4 w-4 text-amber-500" />
+            <div className="text-[10px] font-extrabold uppercase text-slate-400">Est. Time</div>
+            <div className="font-display text-sm font-bold text-slate-800">
+              ~{stats.estimatedMinutes} min
+            </div>
+          </div>
+        </div>
+
+        {/* Color Swatches Used */}
+        {stats.usedColors.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-200">
+            <span className="mr-1 text-xs font-extrabold text-slate-500">Filaments:</span>
+            {stats.usedColors.map((hex) => (
+              <span
+                key={hex}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700"
+              >
+                <span
+                  className="h-3 w-3 rounded-full border border-slate-400"
+                  style={{ backgroundColor: hex }}
+                />
+                {getColorName(hex)}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {stats.outOfBounds && (
+          <div className="mb-4 flex items-center gap-2 rounded-2xl border-2 border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            Heads up! Your model extends outside the {bed.name} build plate. You can still export,
+            or shrink it to fit first.
+          </div>
+        )}
+
+        {/* Filename input */}
+        <div className="mb-4">
+          <label className="mb-1 block text-xs font-extrabold uppercase tracking-wider text-slate-500">
+            File Name
+          </label>
+          <input
+            type="text"
+            value={filename}
+            onChange={(e) => setFilename(e.target.value)}
+            className="h-11 w-full rounded-2xl border-2 border-slate-200 bg-white px-3 font-display text-base font-bold text-slate-800 outline-none focus:border-emerald-400"
+          />
+        </div>
+
+        {/* Export Format Buttons */}
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={handleExportSTL}
+            className="toy-btn flex h-14 items-center justify-between rounded-2xl bg-emerald-500 px-4 text-white shadow-toy hover:bg-emerald-600 disabled:opacity-50"
+          >
+            <div className="flex items-center gap-3 text-left">
+              <Download className="h-5 w-5" />
+              <div>
+                <div className="font-display text-base font-bold">Download STL (.stl)</div>
+                <div className="text-[11px] font-bold text-emerald-100">
+                  Best for Toybox Creator Space, Cura & PrusaSlicer
+                </div>
+              </div>
+            </div>
+            <span className="rounded-xl bg-white/20 px-2.5 py-1 text-xs font-black">
+              {busy === 'stl' ? '...' : 'Z-UP'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={handleExport3MF}
+            className="toy-btn flex h-14 items-center justify-between rounded-2xl bg-[#7B2CBF] px-4 text-white shadow-toy hover:bg-purple-800 disabled:opacity-50"
+          >
+            <div className="flex items-center gap-3 text-left">
+              <Layers className="h-5 w-5" />
+              <div>
+                <div className="font-display text-base font-bold">Download 3MF (.3mf)</div>
+                <div className="text-[11px] font-bold text-purple-100">
+                  Preserves filament colors for multi-nozzle & Toybox Luna
+                </div>
+              </div>
+            </div>
+            <span className="rounded-xl bg-white/20 px-2.5 py-1 text-xs font-black">
+              {busy === '3mf' ? '...' : 'COLOR'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={handleExportOBJ}
+            className="toy-btn flex h-13 items-center justify-between rounded-2xl bg-[#2B7DE9] px-4 py-3 text-white shadow-toy hover:bg-sky-600 disabled:opacity-50"
+          >
+            <div className="flex items-center gap-3 text-left">
+              <Box className="h-5 w-5" />
+              <div>
+                <div className="font-display text-base font-bold">Download OBJ (.obj)</div>
+                <div className="text-[11px] font-bold text-sky-100">
+                  Standard 3D mesh with clean normals
+                </div>
+              </div>
+            </div>
+            <span className="rounded-xl bg-white/20 px-2.5 py-1 text-xs font-black">
+              {busy === 'obj' ? '...' : 'MESH'}
+            </span>
+          </button>
+
+          {stats.colorCount > 1 && (
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={handleExportColorZip}
+              className="toy-btn flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-100 text-sm font-extrabold text-amber-900 hover:bg-amber-200 disabled:opacity-50"
+            >
+              <FileArchive className="h-4 w-4" />
+              {busy === 'zip'
+                ? 'Bundling ZIP...'
+                : `Export by Color (${stats.colorCount} Separate STLs ZIP)`}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

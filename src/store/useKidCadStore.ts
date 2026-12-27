@@ -1,0 +1,942 @@
+import { create } from 'zustand';
+import {
+  BedPresetId,
+  CreatorMode,
+  CsgGroupObject,
+  GalleryItem,
+  NozzleLimit,
+  PrimitiveType,
+  SceneObject,
+  SketchData,
+  ToyKitId,
+  TransformMode,
+  VoxelKind,
+  VoxelObject,
+} from '../types/scene';
+import { DEFAULT_SKETCH, FILAMENT_COLORS, VOXEL_SIZE_MM, hexDistance } from '../utils/constants';
+import { TOY_KITS } from '../utils/toyKits';
+import { sfx } from '../utils/sound';
+
+const GALLERY_STORAGE_KEY = 'kidcad_studio_gallery_v1';
+
+export type VoxelTool = 'place' | 'erase' | 'paint';
+
+interface HistorySnapshot {
+  objects: SceneObject[];
+  sketch: SketchData;
+}
+
+function cloneSnapshot(objects: SceneObject[], sketch: SketchData): HistorySnapshot {
+  return {
+    objects: JSON.parse(JSON.stringify(objects)),
+    sketch: JSON.parse(JSON.stringify(sketch)),
+  };
+}
+
+function loadGalleryFromStorage(): GalleryItem[] {
+  try {
+    const raw = localStorage.getItem(GALLERY_STORAGE_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as GalleryItem[];
+  } catch {
+    return [];
+  }
+}
+
+function saveGalleryToStorage(items: GalleryItem[]) {
+  try {
+    localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+let idCounter = 1;
+export function genId(prefix = 'obj'): string {
+  return `${prefix}_${Date.now().toString(36)}_${(idCounter++).toString(36)}`;
+}
+
+export function getUsedColorsFromObjects(objects: SceneObject[]): string[] {
+  const set = new Set<string>();
+  const walk = (item: SceneObject) => {
+    if (item.visible === false || item.isHole) return;
+    if (item.kind === 'sketch') {
+      if (item.sketch.baseColor) set.add(item.sketch.baseColor.toUpperCase());
+      if (item.sketch.text.trim() && item.sketch.textColor) {
+        set.add(item.sketch.textColor.toUpperCase());
+      }
+      for (const s of item.sketch.stamps) {
+        set.add(s.color.toUpperCase());
+      }
+      for (const st of item.sketch.strokes) {
+        if (!st.isEraser && st.points.length > 0) {
+          set.add(st.color.toUpperCase());
+        }
+      }
+    } else if (item.kind === 'csg_group') {
+      set.add(item.color.toUpperCase());
+    } else {
+      set.add(item.color.toUpperCase());
+    }
+  };
+  objects.forEach(walk);
+  return Array.from(set);
+}
+
+interface PendingNozzlePrompt {
+  targetLimit: NozzleLimit;
+  usedColors: string[];
+}
+
+interface KidCadState {
+  mode: CreatorMode;
+  voxelSubTab: 'blocks' | 'toys';
+  voxelTool: VoxelTool;
+  voxelKind: VoxelKind;
+  voxelRotSteps: number;
+  gravityCheck: boolean;
+
+  bedId: BedPresetId;
+  nozzleLimit: NozzleLimit;
+  pendingNozzlePrompt: PendingNozzlePrompt | null;
+  activeColor: string;
+
+  objects: SceneObject[];
+  selectedIds: string[];
+  sketch: SketchData;
+
+  transformMode: TransformMode;
+  snapGrid: 0 | 1 | 5;
+
+  soundEnabled: boolean;
+  cameraResetTrigger: number;
+  exportModalOpen: boolean;
+  galleryOpen: boolean;
+  clearConfirmOpen: boolean;
+  gallery: GalleryItem[];
+
+  toastMessage: string | null;
+  pendingAutoDrop: number;
+  pendingShrinkToFit: number;
+  thumbnailGetter: (() => string) | null;
+
+  past: HistorySnapshot[];
+  future: HistorySnapshot[];
+
+  // Actions
+  setMode: (mode: CreatorMode) => void;
+  setVoxelSubTab: (tab: 'blocks' | 'toys') => void;
+  setVoxelTool: (tool: VoxelTool) => void;
+  setVoxelKind: (kind: VoxelKind) => void;
+  rotateVoxelPreview: () => void;
+  setGravityCheck: (enabled: boolean) => void;
+
+  setBedId: (id: BedPresetId) => void;
+  requestNozzleLimit: (limit: NozzleLimit) => void;
+  confirmAutoMergeColors: () => void;
+  dismissNozzlePrompt: () => void;
+  setActiveColor: (hex: string) => void;
+
+  setTransformMode: (m: TransformMode) => void;
+  setSnapGrid: (g: 0 | 1 | 5) => void;
+  toggleSound: () => void;
+  triggerCameraReset: () => void;
+  setExportModalOpen: (open: boolean) => void;
+  setGalleryOpen: (open: boolean) => void;
+  setClearConfirmOpen: (open: boolean) => void;
+  showToast: (msg: string) => void;
+  setThumbnailGetter: (fn: (() => string) | null) => void;
+
+  // History helpers
+  pushHistory: () => void;
+  undo: () => void;
+  redo: () => void;
+
+  // Scene actions
+  selectObject: (id: string | null, additive?: boolean) => void;
+  addPrimitive: (type: PrimitiveType, text?: string) => void;
+  updateObject: (id: string, patch: Partial<SceneObject>, skipHistory?: boolean) => void;
+  deleteSelected: () => void;
+  duplicateSelected: () => void;
+  toggleHoleSelected: () => void;
+  groupSelectedCsg: () => void;
+  ungroupSelectedCsg: () => void;
+  recolorSelected: (hex: string) => void;
+  clearBed: () => void;
+  requestAutoDrop: () => void;
+  requestShrinkToFit: () => void;
+
+  // Voxel actions
+  placeVoxel: (gridPos: [number, number, number]) => void;
+  removeVoxel: (id: string) => void;
+  paintVoxel: (id: string) => void;
+  dropFloatingVoxels: () => void;
+
+  // Toy kit actions
+  loadToyKit: (kitId: ToyKitId) => void;
+  toggleToySocket: (kitId: ToyKitId, socketId: string) => void;
+
+  // Sketch actions
+  updateSketch: (patch: Partial<SketchData>, skipHistory?: boolean) => void;
+  syncSketchToScene: () => void;
+
+  // Gallery actions
+  saveToGallery: (title: string) => void;
+  loadFromGallery: (id: string) => void;
+  deleteFromGallery: (id: string) => void;
+
+  // Helpers
+  getUsedColors: () => string[];
+  canUseColor: (hex: string) => boolean;
+}
+
+export const useKidCadStore = create<KidCadState>((set, get) => ({
+  mode: 'home',
+  voxelSubTab: 'blocks',
+  voxelTool: 'place',
+  voxelKind: 'cube',
+  voxelRotSteps: 0,
+  gravityCheck: true,
+
+  bedId: 'toybox_luna',
+  nozzleLimit: 4,
+  pendingNozzlePrompt: null,
+  activeColor: FILAMENT_COLORS[0].hex, // Red
+
+  objects: [],
+  selectedIds: [],
+  sketch: DEFAULT_SKETCH,
+
+  transformMode: 'translate',
+  snapGrid: 1,
+
+  soundEnabled: false,
+  cameraResetTrigger: 0,
+  exportModalOpen: false,
+  galleryOpen: false,
+  clearConfirmOpen: false,
+  gallery: loadGalleryFromStorage(),
+
+  toastMessage: null,
+  pendingAutoDrop: 0,
+  pendingShrinkToFit: 0,
+  thumbnailGetter: null,
+
+  past: [],
+  future: [],
+
+  setMode: (mode) => {
+    const s = get();
+    if (s.soundEnabled) sfx.click();
+    set({ mode, selectedIds: [] });
+    if (mode === 'sketch') {
+      // Ensure sketch object exists in scene
+      const hasSketch = get().objects.some((o) => o.kind === 'sketch');
+      if (!hasSketch) {
+        get().syncSketchToScene();
+      }
+    }
+  },
+
+  setVoxelSubTab: (tab) => {
+    if (get().soundEnabled) sfx.click();
+    set({ voxelSubTab: tab });
+  },
+
+  setVoxelTool: (tool) => {
+    if (get().soundEnabled) sfx.click();
+    set({ voxelTool: tool });
+  },
+
+  setVoxelKind: (kind) => {
+    if (get().soundEnabled) sfx.click();
+    set({ voxelKind: kind });
+  },
+
+  rotateVoxelPreview: () => {
+    if (get().soundEnabled) sfx.click();
+    set((s) => ({ voxelRotSteps: (s.voxelRotSteps + 1) % 4 }));
+  },
+
+  setGravityCheck: (enabled) => {
+    if (get().soundEnabled) sfx.click();
+    set({ gravityCheck: enabled });
+  },
+
+  setBedId: (bedId) => {
+    if (get().soundEnabled) sfx.click();
+    set({ bedId });
+  },
+
+  requestNozzleLimit: (targetLimit) => {
+    const used = get().getUsedColors();
+    if (used.length > targetLimit) {
+      if (get().soundEnabled) sfx.warn();
+      set({ pendingNozzlePrompt: { targetLimit, usedColors: used } });
+    } else {
+      if (get().soundEnabled) sfx.click();
+      set({ nozzleLimit: targetLimit, pendingNozzlePrompt: null });
+    }
+  },
+
+  confirmAutoMergeColors: () => {
+    const { pendingNozzlePrompt, objects, sketch } = get();
+    if (!pendingNozzlePrompt) return;
+    get().pushHistory();
+
+    const { targetLimit, usedColors } = pendingNozzlePrompt;
+    // Keep the most frequently used colors up to targetLimit
+    const counts = new Map<string, number>();
+    const bump = (c: string) => {
+      const k = c.toUpperCase();
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    };
+    objects.forEach((o) => {
+      if (o.isHole) return;
+      if (o.kind === 'sketch') {
+        bump(o.sketch.baseColor);
+        if (o.sketch.text.trim()) bump(o.sketch.textColor);
+        o.sketch.stamps.forEach((st) => bump(st.color));
+        o.sketch.strokes.forEach((sk) => !sk.isEraser && bump(sk.color));
+      } else {
+        bump(o.color);
+      }
+    });
+
+    const sorted = [...usedColors].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0));
+    const keep = sorted.slice(0, targetLimit);
+    const mapColor = (hex: string): string => {
+      const upper = hex.toUpperCase();
+      if (keep.includes(upper)) return upper;
+      let best = keep[0] ?? FILAMENT_COLORS[0].hex;
+      let bestD = Infinity;
+      for (const candidate of keep) {
+        const d = hexDistance(upper, candidate);
+        if (d < bestD) {
+          bestD = d;
+          best = candidate;
+        }
+      }
+      return best;
+    };
+
+    const nextObjects: SceneObject[] = objects.map((o) => {
+      if (o.kind === 'sketch') {
+        return {
+          ...o,
+          color: mapColor(o.sketch.baseColor),
+          sketch: {
+            ...o.sketch,
+            baseColor: mapColor(o.sketch.baseColor),
+            textColor: mapColor(o.sketch.textColor),
+            stamps: o.sketch.stamps.map((st) => ({ ...st, color: mapColor(st.color) })),
+            strokes: o.sketch.strokes.map((sk) =>
+              sk.isEraser ? sk : { ...sk, color: mapColor(sk.color) }
+            ),
+          },
+        };
+      }
+      return { ...o, color: mapColor(o.color) };
+    });
+
+    const nextSketch: SketchData = {
+      ...sketch,
+      baseColor: mapColor(sketch.baseColor),
+      textColor: mapColor(sketch.textColor),
+      stamps: sketch.stamps.map((st) => ({ ...st, color: mapColor(st.color) })),
+      strokes: sketch.strokes.map((sk) =>
+        sk.isEraser ? sk : { ...sk, color: mapColor(sk.color) }
+      ),
+    };
+
+    const active = get().activeColor.toUpperCase();
+    const nextActive = keep.includes(active) ? active : keep[0] ?? FILAMENT_COLORS[0].hex;
+
+    if (get().soundEnabled) sfx.success();
+    set({
+      objects: nextObjects,
+      sketch: nextSketch,
+      nozzleLimit: targetLimit,
+      activeColor: nextActive,
+      pendingNozzlePrompt: null,
+    });
+    get().showToast(`Merged extra colors to fit ${targetLimit} nozzle${targetLimit > 1 ? 's' : ''}!`);
+  },
+
+  dismissNozzlePrompt: () => set({ pendingNozzlePrompt: null }),
+
+  setActiveColor: (hex) => {
+    const upper = hex.toUpperCase();
+    if (!get().canUseColor(upper)) {
+      if (get().soundEnabled) sfx.warn();
+      get().showToast('Nozzle limit reached! Raise nozzle count or recolor a part.');
+      return;
+    }
+    if (get().soundEnabled) sfx.click();
+    set({ activeColor: upper });
+  },
+
+  setTransformMode: (m) => {
+    if (get().soundEnabled) sfx.click();
+    set({ transformMode: m });
+  },
+
+  setSnapGrid: (g) => {
+    if (get().soundEnabled) sfx.click();
+    set({ snapGrid: g });
+  },
+
+  toggleSound: () => {
+    const next = !get().soundEnabled;
+    set({ soundEnabled: next });
+    if (next) sfx.pop();
+  },
+
+  triggerCameraReset: () => {
+    if (get().soundEnabled) sfx.click();
+    set((s) => ({ cameraResetTrigger: s.cameraResetTrigger + 1 }));
+  },
+
+  setExportModalOpen: (open) => {
+    if (get().soundEnabled) sfx.click();
+    set({ exportModalOpen: open });
+  },
+
+  setGalleryOpen: (open) => {
+    if (get().soundEnabled) sfx.click();
+    set({ galleryOpen: open });
+  },
+
+  setClearConfirmOpen: (open) => set({ clearConfirmOpen: open }),
+
+  showToast: (msg) => {
+    set({ toastMessage: msg });
+    setTimeout(() => {
+      if (get().toastMessage === msg) {
+        set({ toastMessage: null });
+      }
+    }, 3200);
+  },
+
+  setThumbnailGetter: (fn) => set({ thumbnailGetter: fn }),
+
+  pushHistory: () => {
+    const { objects, sketch, past } = get();
+    const snap = cloneSnapshot(objects, sketch);
+    set({
+      past: [...past.slice(-39), snap],
+      future: [],
+    });
+  },
+
+  undo: () => {
+    const { past, future, objects, sketch } = get();
+    if (past.length === 0) return;
+    const prev = past[past.length - 1];
+    const current = cloneSnapshot(objects, sketch);
+    if (get().soundEnabled) sfx.click();
+    set({
+      objects: prev.objects,
+      sketch: prev.sketch,
+      past: past.slice(0, -1),
+      future: [current, ...future.slice(0, 39)],
+      selectedIds: [],
+    });
+  },
+
+  redo: () => {
+    const { past, future, objects, sketch } = get();
+    if (future.length === 0) return;
+    const next = future[0];
+    const current = cloneSnapshot(objects, sketch);
+    if (get().soundEnabled) sfx.click();
+    set({
+      objects: next.objects,
+      sketch: next.sketch,
+      past: [...past.slice(-39), current],
+      future: future.slice(1),
+      selectedIds: [],
+    });
+  },
+
+  selectObject: (id, additive = false) => {
+    if (id === null) {
+      set({ selectedIds: [] });
+      return;
+    }
+    if (additive) {
+      set((s) => {
+        const exists = s.selectedIds.includes(id);
+        return {
+          selectedIds: exists
+            ? s.selectedIds.filter((x) => x !== id)
+            : [...s.selectedIds, id],
+        };
+      });
+    } else {
+      set({ selectedIds: [id] });
+    }
+  },
+
+  addPrimitive: (type, text = 'HI!') => {
+    get().pushHistory();
+    const { activeColor, objects } = get();
+    const count = objects.filter((o) => o.kind === 'primitive').length;
+    const offset = ((count % 5) - 2) * 4;
+    const defaultY = type === 'torus' ? 10 : type === 'text' ? 2 : 10;
+    const newObj: SceneObject = {
+      id: genId('prim'),
+      name: type === 'text' ? `Text "${text}"` : type.charAt(0).toUpperCase() + type.slice(1),
+      kind: 'primitive',
+      primitiveType: type,
+      text: type === 'text' ? text : undefined,
+      color: activeColor,
+      position: [offset, defaultY, offset],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      isHole: false,
+    };
+    if (get().soundEnabled) sfx.pop();
+    set((s) => ({
+      objects: [...s.objects, newObj],
+      selectedIds: [newObj.id],
+      pendingAutoDrop: s.pendingAutoDrop + 1,
+    }));
+  },
+
+  updateObject: (id, patch, skipHistory = false) => {
+    if (!skipHistory) get().pushHistory();
+    set((s) => ({
+      objects: s.objects.map((o) => (o.id === id ? ({ ...o, ...patch } as SceneObject) : o)),
+    }));
+  },
+
+  deleteSelected: () => {
+    const { selectedIds, objects } = get();
+    if (selectedIds.length === 0) return;
+    get().pushHistory();
+    if (get().soundEnabled) sfx.erase();
+    set({
+      objects: objects.filter((o) => !selectedIds.includes(o.id)),
+      selectedIds: [],
+    });
+  },
+
+  duplicateSelected: () => {
+    const { selectedIds, objects } = get();
+    if (selectedIds.length === 0) return;
+    get().pushHistory();
+    const clones: SceneObject[] = [];
+    for (const id of selectedIds) {
+      const orig = objects.find((o) => o.id === id);
+      if (!orig) continue;
+      const copy: SceneObject = JSON.parse(JSON.stringify(orig));
+      copy.id = genId(copy.kind);
+      copy.position = [copy.position[0] + 10, copy.position[1], copy.position[2] + 10];
+      clones.push(copy);
+    }
+    if (get().soundEnabled) sfx.pop();
+    set({
+      objects: [...objects, ...clones],
+      selectedIds: clones.map((c) => c.id),
+    });
+  },
+
+  toggleHoleSelected: () => {
+    const { selectedIds, objects } = get();
+    if (selectedIds.length === 0) return;
+    get().pushHistory();
+    if (get().soundEnabled) sfx.click();
+    set({
+      objects: objects.map((o) =>
+        selectedIds.includes(o.id) ? { ...o, isHole: !o.isHole } : o
+      ),
+    });
+  },
+
+  groupSelectedCsg: () => {
+    const { selectedIds, objects } = get();
+    const picked = objects.filter(
+      (o) => selectedIds.includes(o.id) && (o.kind === 'primitive' || o.kind === 'csg_group')
+    );
+    if (picked.length < 2) {
+      get().showToast('Select 2 or more shapes (Shift+Click or list) to merge!');
+      return;
+    }
+    const solids = picked.filter((o) => !o.isHole);
+    if (solids.length === 0) {
+      get().showToast('At least one shape must be Solid (not Hole) to merge.');
+      return;
+    }
+    get().pushHistory();
+    const baseColor = solids[0].color;
+    const group: CsgGroupObject = {
+      id: genId('csg'),
+      name: `Merged Shape (${picked.length})`,
+      kind: 'csg_group',
+      color: baseColor,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      isHole: false,
+      children: JSON.parse(JSON.stringify(picked)),
+    };
+    const remaining = objects.filter((o) => !selectedIds.includes(o.id));
+    if (get().soundEnabled) sfx.success();
+    set({
+      objects: [...remaining, group],
+      selectedIds: [group.id],
+    });
+    get().showToast('Merged with real CSG boolean math!');
+  },
+
+  ungroupSelectedCsg: () => {
+    const { selectedIds, objects } = get();
+    const groups = objects.filter(
+      (o): o is CsgGroupObject => selectedIds.includes(o.id) && o.kind === 'csg_group'
+    );
+    if (groups.length === 0) return;
+    get().pushHistory();
+    const nextObjects: SceneObject[] = [];
+    const nextSelected: string[] = [];
+    for (const o of objects) {
+      if (selectedIds.includes(o.id) && o.kind === 'csg_group') {
+        for (const ch of o.children) {
+          const restored: SceneObject = JSON.parse(JSON.stringify(ch));
+          restored.position = [
+            restored.position[0] + o.position[0],
+            restored.position[1] + o.position[1],
+            restored.position[2] + o.position[2],
+          ];
+          nextObjects.push(restored);
+          nextSelected.push(restored.id);
+        }
+      } else {
+        nextObjects.push(o);
+      }
+    }
+    if (get().soundEnabled) sfx.pop();
+    set({ objects: nextObjects, selectedIds: nextSelected });
+    get().showToast('Ungrouped back into editable shapes!');
+  },
+
+  recolorSelected: (hex) => {
+    const upper = hex.toUpperCase();
+    const { selectedIds, objects } = get();
+    if (selectedIds.length === 0) {
+      get().setActiveColor(upper);
+      return;
+    }
+    // Check nozzle limit after simulated recolor
+    const simObjects = objects.map((o) =>
+      selectedIds.includes(o.id) ? { ...o, color: upper } : o
+    );
+    const nextUsed = getUsedColorsFromObjects(simObjects);
+    if (nextUsed.length > get().nozzleLimit) {
+      if (get().soundEnabled) sfx.warn();
+      get().showToast('Nozzle limit reached! Raise nozzle count or recolor all parts of a color.');
+      return;
+    }
+    get().pushHistory();
+    if (get().soundEnabled) sfx.click();
+    set({
+      activeColor: upper,
+      objects: simObjects,
+    });
+  },
+
+  clearBed: () => {
+    get().pushHistory();
+    if (get().soundEnabled) sfx.erase();
+    set({
+      objects: [],
+      selectedIds: [],
+      clearConfirmOpen: false,
+      sketch: { ...DEFAULT_SKETCH, strokes: [], stamps: [], text: '' },
+    });
+    get().showToast('Build plate cleared!');
+  },
+
+  requestAutoDrop: () => {
+    if (get().soundEnabled) sfx.drop();
+    set((s) => ({ pendingAutoDrop: s.pendingAutoDrop + 1 }));
+  },
+
+  requestShrinkToFit: () => {
+    if (get().soundEnabled) sfx.success();
+    set((s) => ({ pendingShrinkToFit: s.pendingShrinkToFit + 1 }));
+  },
+
+  placeVoxel: (gridPos) => {
+    const { objects, voxelKind, voxelRotSteps, activeColor } = get();
+    const exists = objects.some(
+      (o) =>
+        o.kind === 'voxel' &&
+        o.gridPos[0] === gridPos[0] &&
+        o.gridPos[1] === gridPos[1] &&
+        o.gridPos[2] === gridPos[2]
+    );
+    if (exists) return;
+
+    if (!get().canUseColor(activeColor)) {
+      if (get().soundEnabled) sfx.warn();
+      get().showToast('Nozzle limit reached! Switch to a higher nozzle count.');
+      return;
+    }
+
+    get().pushHistory();
+    const y = Math.max(0, gridPos[1]);
+    const v: VoxelObject = {
+      id: genId('vox'),
+      name: `${voxelKind.charAt(0).toUpperCase() + voxelKind.slice(1)} Block`,
+      kind: 'voxel',
+      gridPos: [gridPos[0], y, gridPos[2]],
+      voxelKind,
+      voxelSize: VOXEL_SIZE_MM,
+      rotSteps: voxelRotSteps,
+      color: activeColor,
+      position: [
+        gridPos[0] * VOXEL_SIZE_MM,
+        y * VOXEL_SIZE_MM + VOXEL_SIZE_MM / 2,
+        gridPos[2] * VOXEL_SIZE_MM,
+      ],
+      rotation: [0, (voxelRotSteps * Math.PI) / 2, 0],
+      scale: [1, 1, 1],
+    };
+    if (get().soundEnabled) sfx.snap();
+    set({ objects: [...objects, v] });
+  },
+
+  removeVoxel: (id) => {
+    get().pushHistory();
+    if (get().soundEnabled) sfx.erase();
+    set((s) => ({
+      objects: s.objects.filter((o) => o.id !== id),
+      selectedIds: s.selectedIds.filter((x) => x !== id),
+    }));
+  },
+
+  paintVoxel: (id) => {
+    const { activeColor, objects } = get();
+    const sim = objects.map((o) => (o.id === id ? { ...o, color: activeColor } : o));
+    if (getUsedColorsFromObjects(sim).length > get().nozzleLimit) {
+      if (get().soundEnabled) sfx.warn();
+      get().showToast('Nozzle limit reached! Raise nozzle count to use more colors.');
+      return;
+    }
+    get().pushHistory();
+    if (get().soundEnabled) sfx.click();
+    set({ objects: sim });
+  },
+
+  dropFloatingVoxels: () => {
+    const { objects } = get();
+    const voxels = objects.filter((o): o is VoxelObject => o.kind === 'voxel');
+    if (voxels.length === 0) return;
+
+    // Sort bottom-up and snap each voxel down onto either Y=0 or the highest voxel directly beneath it
+    const sorted = [...voxels].sort((a, b) => a.gridPos[1] - b.gridPos[1]);
+    const occupied = new Map<string, number>(); // "gx,gz" -> highest occupied gy
+    const updates = new Map<string, number>();
+    let moved = 0;
+
+    for (const v of sorted) {
+      const key = `${v.gridPos[0]},${v.gridPos[2]}`;
+      const targetY = occupied.has(key) ? (occupied.get(key)! + 1) : 0;
+      if (targetY !== v.gridPos[1]) moved++;
+      updates.set(v.id, targetY);
+      occupied.set(key, targetY);
+    }
+
+    if (moved === 0) {
+      get().showToast('No floating blocks found — all solid!');
+      return;
+    }
+
+    get().pushHistory();
+    if (get().soundEnabled) sfx.drop();
+    set({
+      objects: objects.map((o) => {
+        if (o.kind !== 'voxel') return o;
+        const newY = updates.get(o.id) ?? o.gridPos[1];
+        return {
+          ...o,
+          gridPos: [o.gridPos[0], newY, o.gridPos[2]],
+          position: [
+            o.gridPos[0] * o.voxelSize,
+            newY * o.voxelSize + o.voxelSize / 2,
+            o.gridPos[2] * o.voxelSize,
+          ],
+        };
+      }),
+    });
+    get().showToast(`Dropped ${moved} floating block${moved > 1 ? 's' : ''} down to the bed!`);
+  },
+
+  loadToyKit: (kitId) => {
+    const kit = TOY_KITS.find((k) => k.id === kitId);
+    if (!kit) return;
+    get().pushHistory();
+
+    // Respect current nozzle limit by mapping kit default colors into allowed colors if needed
+    const limit = get().nozzleLimit;
+    const uniqueDefaults = Array.from(new Set(kit.sockets.map((s) => s.defaultColor.toUpperCase())));
+    const allowedColors = uniqueDefaults.slice(0, limit);
+    const pickColor = (hex: string) => {
+      const u = hex.toUpperCase();
+      if (allowedColors.includes(u)) return u;
+      let best = allowedColors[0];
+      let bestD = Infinity;
+      for (const c of allowedColors) {
+        const d = hexDistance(u, c);
+        if (d < bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+      return best;
+    };
+
+    const parts: SceneObject[] = kit.sockets.map((sock) => ({
+      id: genId('toy'),
+      name: `${kit.name} ${sock.label}`,
+      kind: 'toy_part',
+      kitId: kit.id,
+      partKind: sock.partKind,
+      socketId: sock.socketId,
+      color: pickColor(sock.defaultColor),
+      position: [...sock.position],
+      rotation: [...sock.rotation],
+      scale: [...sock.scale],
+    }));
+
+    // Replace existing toy parts of same kit or clear previous kit parts
+    const nonToy = get().objects.filter((o) => o.kind !== 'toy_part');
+    if (get().soundEnabled) sfx.success();
+    set({
+      objects: [...nonToy, ...parts],
+      selectedIds: [],
+    });
+    get().showToast(`Loaded ${kit.name}! Click any part to recolor or toggle.`);
+  },
+
+  toggleToySocket: (kitId, socketId) => {
+    const kit = TOY_KITS.find((k) => k.id === kitId);
+    const sock = kit?.sockets.find((s) => s.socketId === socketId);
+    if (!kit || !sock) return;
+
+    const existing = get().objects.find(
+      (o) => o.kind === 'toy_part' && o.kitId === kitId && o.socketId === socketId
+    );
+    get().pushHistory();
+    if (existing) {
+      if (sock.required) {
+        get().showToast(`${sock.label} is the main base part!`);
+        return;
+      }
+      if (get().soundEnabled) sfx.erase();
+      set((s) => ({
+        objects: s.objects.filter((o) => o.id !== existing.id),
+      }));
+    } else {
+      const color = get().canUseColor(sock.defaultColor) ? sock.defaultColor : get().activeColor;
+      const newPart: SceneObject = {
+        id: genId('toy'),
+        name: `${kit.name} ${sock.label}`,
+        kind: 'toy_part',
+        kitId,
+        partKind: sock.partKind,
+        socketId,
+        color,
+        position: [...sock.position],
+        rotation: [...sock.rotation],
+        scale: [...sock.scale],
+      };
+      if (get().soundEnabled) sfx.snap();
+      set((s) => ({ objects: [...s.objects, newPart] }));
+    }
+  },
+
+  updateSketch: (patch, skipHistory = false) => {
+    if (!skipHistory) get().pushHistory();
+    const nextSketch: SketchData = { ...get().sketch, ...patch };
+    set({ sketch: nextSketch });
+    get().syncSketchToScene();
+  },
+
+  syncSketchToScene: () => {
+    const { objects, sketch } = get();
+    const existingIdx = objects.findIndex((o) => o.kind === 'sketch');
+    const sketchObj: SceneObject = {
+      id: existingIdx >= 0 ? objects[existingIdx].id : genId('sketch'),
+      name: sketch.text.trim() ? `Badge "${sketch.text.trim()}"` : 'Sketch Creation',
+      kind: 'sketch',
+      color: sketch.baseColor,
+      position: existingIdx >= 0 ? objects[existingIdx].position : [0, 0, 0],
+      rotation: existingIdx >= 0 ? objects[existingIdx].rotation : [0, 0, 0],
+      scale: existingIdx >= 0 ? objects[existingIdx].scale : [1, 1, 1],
+      sketch: JSON.parse(JSON.stringify(sketch)),
+    };
+    const nextObjects = [...objects];
+    if (existingIdx >= 0) {
+      nextObjects[existingIdx] = sketchObj;
+    } else {
+      nextObjects.push(sketchObj);
+    }
+    set({ objects: nextObjects });
+  },
+
+  saveToGallery: (title) => {
+    const { thumbnailGetter, bedId, nozzleLimit, mode, objects, sketch, gallery } = get();
+    const thumbnail = thumbnailGetter ? thumbnailGetter() : '';
+    const item: GalleryItem = {
+      id: genId('gal'),
+      title: title.trim() || `Creation ${gallery.length + 1}`,
+      savedAt: Date.now(),
+      thumbnail,
+      bedId,
+      nozzleLimit,
+      mode: mode === 'home' ? 'shape' : mode,
+      objects: JSON.parse(JSON.stringify(objects)),
+      sketch: JSON.parse(JSON.stringify(sketch)),
+    };
+    const next = [item, ...gallery].slice(0, 24);
+    saveGalleryToStorage(next);
+    if (get().soundEnabled) sfx.success();
+    set({ gallery: next });
+    get().showToast(`Saved "${item.title}" to My Creations!`);
+  },
+
+  loadFromGallery: (id) => {
+    const item = get().gallery.find((g) => g.id === id);
+    if (!item) return;
+    get().pushHistory();
+    if (get().soundEnabled) sfx.success();
+    set({
+      bedId: item.bedId,
+      nozzleLimit: item.nozzleLimit,
+      mode: item.mode,
+      objects: JSON.parse(JSON.stringify(item.objects)),
+      sketch: JSON.parse(JSON.stringify(item.sketch)),
+      selectedIds: [],
+      galleryOpen: false,
+    });
+    get().showToast(`Loaded "${item.title}"!`);
+  },
+
+  deleteFromGallery: (id) => {
+    const next = get().gallery.filter((g) => g.id !== id);
+    saveGalleryToStorage(next);
+    if (get().soundEnabled) sfx.erase();
+    set({ gallery: next });
+  },
+
+  getUsedColors: () => getUsedColorsFromObjects(get().objects),
+
+  canUseColor: (hex) => {
+    const upper = hex.toUpperCase();
+    const used = get().getUsedColors();
+    if (used.includes(upper)) return true;
+    return used.length < get().nozzleLimit;
+  },
+}));

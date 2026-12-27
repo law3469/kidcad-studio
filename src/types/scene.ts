@@ -1,0 +1,155 @@
+export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape';
+export type VoxelSubTab = 'blocks' | 'toys';
+export type TransformMode = 'translate' | 'rotate' | 'scale';
+export type NozzleLimit = 1 | 2 | 3 | 4 | 9;
+export type BedPresetId = 'toybox_alpha' | 'toybox_luna' | 'standard';
+
+export interface BedPreset {
+  id: BedPresetId;
+  name: string;
+  shortName: string;
+  width: number; // X mm
+  depth: number; // Z mm in Three.js (Y in slicer)
+  height: number; // Y mm in Three.js (Z in slicer)
+  badge: string;
+}
+
+export interface FilamentColor {
+  hex: string;
+  name: string;
+  group: 'core' | 'neutral';
+}
+
+export type PrimitiveType =
+  | 'box'
+  | 'sphere'
+  | 'cylinder'
+  | 'cone'
+  | 'torus'
+  | 'pyramid'
+  | 'star'
+  | 'text';
+
+export type VoxelKind = 'cube' | 'wedge' | 'brick';
+
+export type StampType = 'star' | 'heart' | 'crown' | 'bolt' | 'paw' | 'circle' | 'square';
+
+export interface SketchStroke {
+  id: string;
+  points: { x: number; y: number }[];
+  width: number; // px on 2D canvas
+  color: string;
+  isEraser?: boolean;
+}
+
+export interface SketchStamp {
+  id: string;
+  type: StampType;
+  x: number;
+  y: number;
+  size: number;
+  color: string;
+}
+
+export interface SketchData {
+  canvasSize: number;
+  strokes: SketchStroke[];
+  stamps: SketchStamp[];
+  text: string;
+  textColor: string;
+  baseColor: string;
+  baseHeight: number; // mm (2–6)
+  artHeight: number; // mm (2–8)
+  hasKeychainLoop: boolean;
+  physicalWidth: number; // mm target width on print bed
+}
+
+export type ToyKitId = 'car' | 'buddy' | 'rocket';
+
+export type ToyPartKind =
+  | 'car_chassis'
+  | 'car_wheel'
+  | 'car_cabin'
+  | 'car_spoiler'
+  | 'buddy_torso'
+  | 'buddy_head'
+  | 'buddy_arm'
+  | 'buddy_leg'
+  | 'buddy_hat'
+  | 'rocket_body'
+  | 'rocket_nose'
+  | 'rocket_fin'
+  | 'rocket_window';
+
+export interface BaseSceneObject {
+  id: string;
+  name: string;
+  color: string; // Hex from FILAMENT_COLORS
+  position: [number, number, number]; // mm in Three.js Y-up
+  rotation: [number, number, number]; // radians
+  scale: [number, number, number];
+  isHole?: boolean;
+  visible?: boolean;
+}
+
+export interface PrimitiveObject extends BaseSceneObject {
+  kind: 'primitive';
+  primitiveType: PrimitiveType;
+  text?: string;
+}
+
+export interface VoxelObject extends BaseSceneObject {
+  kind: 'voxel';
+  gridPos: [number, number, number]; // integer grid coords (gx, gy, gz)
+  voxelKind: VoxelKind;
+  voxelSize: number; // mm
+  rotSteps: number; // 0..3 (90 deg Y steps)
+}
+
+export interface ToyPartObject extends BaseSceneObject {
+  kind: 'toy_part';
+  kitId: ToyKitId;
+  partKind: ToyPartKind;
+  socketId: string;
+}
+
+export interface CsgGroupObject extends BaseSceneObject {
+  kind: 'csg_group';
+  children: SceneObject[];
+}
+
+export interface SketchObject extends BaseSceneObject {
+  kind: 'sketch';
+  sketch: SketchData;
+}
+
+export type SceneObject =
+  | PrimitiveObject
+  | VoxelObject
+  | ToyPartObject
+  | CsgGroupObject
+  | SketchObject;
+
+export interface GalleryItem {
+  id: string;
+  title: string;
+  savedAt: number;
+  thumbnail: string; // data URL
+  bedId: BedPresetId;
+  nozzleLimit: NozzleLimit;
+  mode: CreatorMode;
+  objects: SceneObject[];
+  sketch: SketchData;
+}
+
+export interface PrintStats {
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+  volumeCm3: number;
+  estimatedMinutes: number;
+  colorCount: number;
+  usedColors: string[];
+  outOfBounds: boolean;
+  outOfBoundsIds: string[];
+}
