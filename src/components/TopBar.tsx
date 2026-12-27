@@ -113,14 +113,19 @@ export const TopBar: React.FC = () => {
             className="hidden md:flex items-center gap-1 rounded-xl bg-slate-100 p-1"
           >
             {[
-              { id: 'sketch', label: 'Sketch' },
-              { id: 'voxel', label: 'Kits & Blocks' },
-              { id: 'shape', label: 'CAD Lab' },
+              { id: 'sketch', label: 'Keychain' },
+              { id: 'bead', label: 'Beads' },
+              { id: 'pal', label: 'Pal' },
+              { id: 'flexi', label: 'Flexi' },
+              { id: 'voxel', label: 'Build' },
+              { id: 'shape', label: 'CAD' },
             ].map((m) => (
               <button
                 key={m.id}
                 type="button"
-                onClick={() => setMode(m.id as 'sketch' | 'voxel' | 'shape')}
+                onClick={() =>
+                  setMode(m.id as 'sketch' | 'bead' | 'pal' | 'flexi' | 'voxel' | 'shape')
+                }
                 className={`h-8 rounded-lg px-2.5 text-xs font-extrabold transition ${
                   mode === m.id
                     ? 'bg-white text-slate-900 shadow-sm'

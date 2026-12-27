@@ -191,6 +191,64 @@ export const HomeScreen: React.FC = () => {
           )}
         </section>
 
+        {/* Featured Zero-Scroll v3 Creator Studios */}
+        <section className="flex flex-col gap-3">
+          <div>
+            <h2 className="font-display text-xl font-bold text-slate-900">
+              Pick a Studio
+            </h2>
+            <p className="text-xs font-bold text-slate-500">
+              Zero-scroll mobile-friendly builders — remix anything inside Free CAD Lab!
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <button
+              type="button"
+              onClick={() => openStarterKit('bead')}
+              className="toy-btn flex flex-col items-start gap-1.5 rounded-3xl border-2 border-rose-200 bg-gradient-to-br from-rose-50 to-white p-4 text-left shadow-sm hover:-translate-y-0.5 hover:border-[#E63946]"
+            >
+              <span className="text-3xl">📿</span>
+              <span className="font-display text-base font-bold text-slate-900">Bead Maker</span>
+              <span className="text-[11px] font-bold text-rose-700">
+                Raised & carved letters, stamps & holes
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openStarterKit('buddy')}
+              className="toy-btn flex flex-col items-start gap-1.5 rounded-3xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-white p-4 text-left shadow-sm hover:-translate-y-0.5 hover:border-[#2B7DE9]"
+            >
+              <span className="text-3xl">🤖</span>
+              <span className="font-display text-base font-bold text-slate-900">Printer Pal</span>
+              <span className="text-[11px] font-bold text-sky-700">
+                32 mix & match parts + flat print bed
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openStarterKit('gator')}
+              className="toy-btn flex flex-col items-start gap-1.5 rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 text-left shadow-sm hover:-translate-y-0.5 hover:border-[#2A9D8F]"
+            >
+              <span className="text-3xl">🐊</span>
+              <span className="font-display text-base font-bold text-slate-900">Flexi Lab</span>
+              <span className="text-[11px] font-bold text-emerald-700">
+                5 wiggle creatures + 2-link test STL
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openStarterKit('keychain')}
+              className="toy-btn flex flex-col items-start gap-1.5 rounded-3xl border-2 border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4 text-left shadow-sm hover:-translate-y-0.5 hover:border-[#F77F00]"
+            >
+              <span className="text-3xl">⭐</span>
+              <span className="font-display text-base font-bold text-slate-900">Name Keychain</span>
+              <span className="text-[11px] font-bold text-amber-800">
+                2D draw, stamps & keychain loop
+              </span>
+            </button>
+          </div>
+        </section>
+
         {/* Remixable Starter Kits */}
         <section className="flex flex-col gap-3 pb-4">
           <div>
@@ -204,16 +262,6 @@ export const HomeScreen: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <button
-              type="button"
-              onClick={() => openStarterKit('keychain')}
-              className="toy-btn flex flex-col items-start gap-1.5 rounded-2xl border-2 border-[#FCBF49] bg-[#FFF9E6] p-3 text-left shadow-sm hover:-translate-y-0.5"
-            >
-              <span className="text-2xl">⭐</span>
-              <span className="font-display text-sm font-bold text-slate-900">Name Keychain</span>
-              <span className="text-[10px] font-bold text-amber-800">2D draw & stamp</span>
-            </button>
-
             {TOY_KITS.map((kit) => (
               <button
                 key={kit.id}

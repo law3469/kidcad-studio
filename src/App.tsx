@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Boxes, ChevronDown, ChevronUp, PencilRuler, Shapes } from 'lucide-react';
+import { Bot, ChevronDown, ChevronUp, CircleDot, PencilRuler, Shapes, Waves } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { HomeScreen } from './components/HomeScreen';
 import { Viewport3D } from './components/Viewport3D';
@@ -169,12 +169,14 @@ export const App: React.FC = () => {
               {/* Fixed Bottom Navigation Bar (54px) */}
               <nav
                 aria-label="Mobile creator modes"
-                className="grid h-[54px] shrink-0 grid-cols-3 gap-1 border-t border-slate-200 bg-white px-2 py-1"
+                className="grid h-[54px] shrink-0 grid-cols-5 gap-0.5 border-t border-slate-200 bg-white px-1.5 py-1"
               >
                 {[
-                  { id: 'sketch' as const, label: 'Sketch', icon: PencilRuler },
-                  { id: 'voxel' as const, label: 'Build', icon: Boxes },
-                  { id: 'shape' as const, label: 'Shapes', icon: Shapes },
+                  { id: 'bead' as const, label: 'Beads', icon: CircleDot },
+                  { id: 'pal' as const, label: 'Pal', icon: Bot },
+                  { id: 'flexi' as const, label: 'Flexi', icon: Waves },
+                  { id: 'sketch' as const, label: 'Key', icon: PencilRuler },
+                  { id: 'shape' as const, label: 'CAD', icon: Shapes },
                 ].map((m) => {
                   const Icon = m.icon;
                   const active = mode === m.id;
@@ -186,13 +188,13 @@ export const App: React.FC = () => {
                         setMode(m.id);
                         setMobileSheetExpanded(false);
                       }}
-                      className={`flex flex-col items-center justify-center rounded-xl text-[11px] font-extrabold transition ${
+                      className={`flex flex-col items-center justify-center rounded-xl text-[10px] font-extrabold transition ${
                         active
                           ? 'bg-sky-100 text-sky-700'
                           : 'text-slate-500 hover:bg-slate-50'
                       }`}
                     >
-                      <Icon className="h-4.5 w-4.5" />
+                      <Icon className="h-4 w-4" />
                       <span>{m.label}</span>
                     </button>
                   );
