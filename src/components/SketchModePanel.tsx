@@ -15,19 +15,18 @@ import {
 } from 'lucide-react';
 import { useKidCadStore, genId } from '../store/useKidCadStore';
 import { StampType } from '../types/scene';
-import { ColorPaletteBar } from './ColorPaletteBar';
 import { sfx } from '../utils/sound';
 
-type DrawTool = 'brush' | 'eraser' | StampType;
+export type SketchDrawTool = 'brush' | 'eraser' | StampType;
 
 const STAMPS: { id: StampType; label: string; icon: React.ReactNode }[] = [
-  { id: 'star', label: 'Star', icon: <Star className="h-5 w-5" /> },
-  { id: 'heart', label: 'Heart', icon: <Heart className="h-5 w-5" /> },
-  { id: 'crown', label: 'Crown', icon: <Crown className="h-5 w-5" /> },
-  { id: 'bolt', label: 'Bolt', icon: <Zap className="h-5 w-5" /> },
-  { id: 'paw', label: 'Paw', icon: <PawPrint className="h-5 w-5" /> },
-  { id: 'circle', label: 'Circle', icon: <Circle className="h-5 w-5" /> },
-  { id: 'square', label: 'Square', icon: <Square className="h-5 w-5" /> },
+  { id: 'star', label: 'Star', icon: <Star className="h-4 w-4" /> },
+  { id: 'heart', label: 'Heart', icon: <Heart className="h-4 w-4" /> },
+  { id: 'crown', label: 'Crown', icon: <Crown className="h-4 w-4" /> },
+  { id: 'bolt', label: 'Bolt', icon: <Zap className="h-4 w-4" /> },
+  { id: 'paw', label: 'Paw', icon: <PawPrint className="h-4 w-4" /> },
+  { id: 'circle', label: 'Circle', icon: <Circle className="h-4 w-4" /> },
+  { id: 'square', label: 'Square', icon: <Square className="h-4 w-4" /> },
 ];
 
 function drawStampOnCanvas(
@@ -105,7 +104,7 @@ function drawStampOnCanvas(
   ctx.restore();
 }
 
-export const SketchModePanel: React.FC = () => {
+export const SketchPadCanvas: React.FC<{ tool: SketchDrawTool }> = ({ tool }) => {
   const sketch = useKidCadStore((s) => s.sketch);
   const updateSketch = useKidCadStore((s) => s.updateSketch);
   const activeColor = useKidCadStore((s) => s.activeColor);
@@ -114,11 +113,9 @@ export const SketchModePanel: React.FC = () => {
   const showToast = useKidCadStore((s) => s.showToast);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [tool, setTool] = useState<DrawTool>('star');
   const [isDrawing, setIsDrawing] = useState(false);
   const [draftPoints, setDraftPoints] = useState<{ x: number; y: number }[]>([]);
 
-  // Repaint 2D canvas whenever sketch changes
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -128,18 +125,15 @@ export const SketchModePanel: React.FC = () => {
     const size = sketch.canvasSize;
     ctx.clearRect(0, 0, size, size);
 
-    // Base Plate preview
     ctx.fillStyle = sketch.baseColor;
     ctx.beginPath();
     ctx.roundRect(4, 4, size - 8, size - 8, 28);
     ctx.fill();
 
-    // Stamps
     for (const st of sketch.stamps) {
       drawStampOnCanvas(ctx, st.type, st.x, st.y, st.size, st.color);
     }
 
-    // Strokes
     for (const stroke of sketch.strokes) {
       if (stroke.isEraser || stroke.points.length < 2) continue;
       ctx.save();
@@ -156,7 +150,6 @@ export const SketchModePanel: React.FC = () => {
       ctx.restore();
     }
 
-    // Live draft stroke
     if (draftPoints.length > 1 && tool === 'brush') {
       ctx.save();
       ctx.strokeStyle = activeColor;
@@ -172,7 +165,6 @@ export const SketchModePanel: React.FC = () => {
       ctx.restore();
     }
 
-    // Name text preview near bottom
     if (sketch.text.trim()) {
       ctx.save();
       ctx.fillStyle = sketch.textColor;
@@ -198,7 +190,6 @@ export const SketchModePanel: React.FC = () => {
     const pt = getCanvasPoint(e);
 
     if (tool === 'eraser') {
-      // Remove nearest stamp or stroke
       const hitStampIdx = [...sketch.stamps].reverse().findIndex((st) => {
         const d = Math.hypot(st.x - pt.x, st.y - pt.y);
         return d < st.size * 0.65;
@@ -229,7 +220,6 @@ export const SketchModePanel: React.FC = () => {
       return;
     }
 
-    // Stamp tool
     if (!canUseColor(activeColor)) {
       showToast('Nozzle limit reached! Raise nozzle count to stamp in another color.');
       return;
@@ -280,30 +270,17 @@ export const SketchModePanel: React.FC = () => {
     setDraftPoints([]);
   };
 
-  const handleClearCanvas = () => {
-    if (soundEnabled) sfx.erase();
-    updateSketch({ strokes: [], stamps: [], text: '' });
-  };
-
   return (
-    <div className="nice-scroll flex h-full w-full flex-col gap-4 overflow-y-auto bg-white/95 p-4 shadow-lg">
-      <div>
-        <h2 className="font-display text-xl font-bold text-slate-900">Sketch & Stamp</h2>
-        <p className="text-xs font-bold text-slate-500">
-          Draw or stamp on the pad — watch it pop into 3D!
-        </p>
-      </div>
-
-      {/* 2D Drawing Canvas */}
-      <div className="relative mx-auto w-full max-w-[300px] overflow-hidden rounded-3xl border-4 border-slate-200 bg-slate-100 shadow-inner">
-        {sketch.hasKeychainLoop && (
-          <div className="pointer-events-none flex justify-center -mb-3 pt-1">
-            <div
-              className="h-6 w-6 rounded-full border-4"
-              style={{ borderColor: sketch.baseColor }}
-            />
-          </div>
-        )}
+    <div className="relative mx-auto w-full max-w-[290px] shrink-0">
+      {sketch.hasKeychainLoop && (
+        <div className="pointer-events-none flex justify-center -mb-3 relative z-10">
+          <div
+            className="h-7 w-7 rounded-full border-[5px] bg-[#E8F3FF]"
+            style={{ borderColor: sketch.baseColor }}
+          />
+        </div>
+      )}
+      <div className="aspect-square w-full overflow-hidden rounded-3xl border-4 border-slate-200 bg-white shadow-inner">
         <canvas
           ref={canvasRef}
           width={sketch.canvasSize}
@@ -312,119 +289,157 @@ export const SketchModePanel: React.FC = () => {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
-          className="aspect-square w-full touch-none cursor-crosshair block"
+          className="block h-full w-full touch-none cursor-crosshair"
         />
       </div>
+    </div>
+  );
+};
 
-      {/* Brush / Eraser / Stamps */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-            Tools & Stamps
-          </span>
-          <button
-            type="button"
-            onClick={handleClearCanvas}
-            className="flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-100"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear Pad
-          </button>
-        </div>
+interface SketchModePanelProps {
+  tool: SketchDrawTool;
+  setTool: (t: SketchDrawTool) => void;
+  hideCanvas?: boolean;
+}
 
-        <div className="grid grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            onClick={() => setTool('brush')}
-            className={`toy-btn flex h-11 items-center justify-center gap-1.5 rounded-2xl text-xs font-extrabold ${
-              tool === 'brush'
-                ? 'bg-[#2B7DE9] text-white shadow-toy'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <Brush className="h-4 w-4" />
-            Brush
-          </button>
-          <button
-            type="button"
-            onClick={() => setTool('eraser')}
-            className={`toy-btn flex h-11 items-center justify-center gap-1.5 rounded-2xl text-xs font-extrabold ${
-              tool === 'eraser'
-                ? 'bg-rose-500 text-white shadow-toy'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <Eraser className="h-4 w-4" />
-            Erase
-          </button>
-          <button
-            type="button"
-            onClick={() => updateSketch({ baseColor: activeColor })}
-            disabled={!canUseColor(activeColor)}
-            title="Paint base plate with selected filament color"
-            className="toy-btn flex h-11 items-center justify-center gap-1 rounded-2xl bg-slate-100 text-xs font-extrabold text-slate-700 hover:bg-slate-200 disabled:opacity-40"
-          >
-            <span
-              className="h-3.5 w-3.5 rounded-full border border-slate-400"
-              style={{ backgroundColor: sketch.baseColor }}
-            />
-            Base
-          </button>
-        </div>
+export const SketchModePanel: React.FC<SketchModePanelProps> = ({
+  tool,
+  setTool,
+  hideCanvas = false,
+}) => {
+  const sketch = useKidCadStore((s) => s.sketch);
+  const updateSketch = useKidCadStore((s) => s.updateSketch);
+  const activeColor = useKidCadStore((s) => s.activeColor);
+  const canUseColor = useKidCadStore((s) => s.canUseColor);
+  const soundEnabled = useKidCadStore((s) => s.soundEnabled);
 
-        <div className="grid grid-cols-4 gap-1.5">
-          {STAMPS.map((st) => (
+  const handleClearCanvas = () => {
+    if (soundEnabled) sfx.erase();
+    updateSketch({ strokes: [], stamps: [], text: '' });
+  };
+
+  return (
+    <div className="nice-scroll flex h-full w-full flex-col gap-3 overflow-y-auto bg-white p-3.5">
+      {!hideCanvas && (
+        <div className="flex shrink-0 flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-lg font-bold text-slate-900">Sketch & Stamp</h2>
             <button
-              key={st.id}
               type="button"
-              onClick={() => setTool(st.id)}
-              title={st.label}
-              className={`toy-btn flex h-12 flex-col items-center justify-center rounded-2xl text-[10px] font-extrabold ${
-                tool === st.id
-                  ? 'bg-[#F77F00] text-white shadow-toy'
-                  : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
-              }`}
+              onClick={handleClearCanvas}
+              className="flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1 text-xs font-extrabold text-rose-600 hover:bg-rose-100"
             >
-              {st.icon}
-              <span>{st.label}</span>
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear
             </button>
-          ))}
+          </div>
+          <SketchPadCanvas tool={tool} />
         </div>
+      )}
+
+      {/* Primary Action Row */}
+      <div className="grid shrink-0 grid-cols-3 gap-1.5">
+        <button
+          type="button"
+          onClick={() => setTool('brush')}
+          className={`toy-btn flex h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold ${
+            tool === 'brush'
+              ? 'bg-[#2B7DE9] text-white shadow-toy'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          <Brush className="h-4 w-4" />
+          Brush
+        </button>
+        <button
+          type="button"
+          onClick={() => setTool('eraser')}
+          className={`toy-btn flex h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold ${
+            tool === 'eraser'
+              ? 'bg-rose-500 text-white shadow-toy'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          <Eraser className="h-4 w-4" />
+          Erase
+        </button>
+        <button
+          type="button"
+          onClick={() => updateSketch({ baseColor: activeColor })}
+          disabled={!canUseColor(activeColor)}
+          title="Paint base plate with active filament color"
+          className="toy-btn flex h-11 items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-xs font-extrabold text-slate-700 hover:bg-slate-200 disabled:opacity-40"
+        >
+          <span
+            className="h-3.5 w-3.5 rounded-full border border-slate-400"
+            style={{ backgroundColor: sketch.baseColor }}
+          />
+          Base
+        </button>
       </div>
 
-      {/* Filament Color Palette */}
-      <ColorPaletteBar compact />
+      {/* Stamps */}
+      <div className="grid shrink-0 grid-cols-4 gap-1.5">
+        {STAMPS.map((st) => (
+          <button
+            key={st.id}
+            type="button"
+            onClick={() => setTool(st.id)}
+            title={st.label}
+            className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
+              tool === st.id
+                ? 'bg-[#F77F00] text-white shadow-toy'
+                : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
+            }`}
+          >
+            {st.icon}
+            <span>{st.label}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => updateSketch({ hasKeychainLoop: !sketch.hasKeychainLoop })}
+          className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
+            sketch.hasKeychainLoop
+              ? 'bg-emerald-500 text-white shadow-toy'
+              : 'bg-slate-100 text-slate-600'
+          }`}
+        >
+          <KeyRound className="h-4 w-4" />
+          <span>Loop {sketch.hasKeychainLoop ? 'ON' : 'OFF'}</span>
+        </button>
+      </div>
 
       {/* Name / Text Input */}
-      <div className="flex flex-col gap-1.5">
-        <label className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-slate-500">
+      <div className="flex shrink-0 flex-col gap-1">
+        <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
           <span className="flex items-center gap-1">
             <Type className="h-3.5 w-3.5" /> Name / Text
           </span>
           <button
             type="button"
             onClick={() => updateSketch({ textColor: activeColor })}
-            className="text-[11px] font-bold text-sky-600 hover:underline"
+            className="font-bold text-sky-600 hover:underline"
           >
-            Use active color
+            Paint text
           </button>
-        </label>
+        </div>
         <input
           type="text"
           maxLength={12}
           value={sketch.text}
           onChange={(e) => updateSketch({ text: e.target.value }, true)}
           placeholder="Type your name..."
-          className="h-11 rounded-2xl border-2 border-slate-200 bg-slate-50 px-3 font-display text-base font-bold uppercase tracking-wider text-slate-800 outline-none focus:border-sky-400"
+          className="h-10 rounded-xl border-2 border-slate-200 bg-slate-50 px-3 font-display text-sm font-bold uppercase tracking-wider text-slate-800 outline-none focus:border-sky-400"
         />
       </div>
 
-      {/* Height Sliders */}
-      <div className="flex flex-col gap-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      {/* Compact Height Sliders */}
+      <div className="grid shrink-0 grid-cols-2 gap-2.5 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
         <div className="flex flex-col gap-1">
-          <div className="flex justify-between text-xs font-extrabold text-slate-700">
-            <span>Base Plate Height</span>
-            <span className="text-sky-700">{sketch.baseHeight} mm</span>
+          <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
+            <span>Base</span>
+            <span className="text-sky-700">{sketch.baseHeight}mm</span>
           </div>
           <input
             type="range"
@@ -437,9 +452,9 @@ export const SketchModePanel: React.FC = () => {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <div className="flex justify-between text-xs font-extrabold text-slate-700">
-            <span>Raised Art Height</span>
-            <span className="text-sky-700">{sketch.artHeight} mm</span>
+          <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
+            <span>Art</span>
+            <span className="text-sky-700">{sketch.artHeight}mm</span>
           </div>
           <input
             type="range"
@@ -452,25 +467,6 @@ export const SketchModePanel: React.FC = () => {
           />
         </div>
       </div>
-
-      {/* Keychain Loop Toggle */}
-      <button
-        type="button"
-        onClick={() => updateSketch({ hasKeychainLoop: !sketch.hasKeychainLoop })}
-        className={`toy-btn flex h-12 items-center justify-between rounded-2xl px-4 text-sm font-extrabold shadow-toy ${
-          sketch.hasKeychainLoop
-            ? 'bg-emerald-500 text-white'
-            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-        }`}
-      >
-        <span className="flex items-center gap-2">
-          <KeyRound className="h-5 w-5" />
-          Keychain Loop
-        </span>
-        <span className="rounded-full bg-white/25 px-2.5 py-0.5 text-xs">
-          {sketch.hasKeychainLoop ? 'ON' : 'OFF'}
-        </span>
-      </button>
     </div>
   );
 };

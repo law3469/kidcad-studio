@@ -1,8 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Boxes, ChevronDown, ChevronUp, PencilRuler, Shapes } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { HomeScreen } from './components/HomeScreen';
 import { Viewport3D } from './components/Viewport3D';
-import { SketchModePanel } from './components/SketchModePanel';
+import {
+  SketchDrawTool,
+  SketchModePanel,
+  SketchPadCanvas,
+} from './components/SketchModePanel';
+import { FloatingColorDock } from './components/FloatingColorDock';
 import { VoxelModePanel } from './components/VoxelModePanel';
 import { ShapeLabPanel } from './components/ShapeLabPanel';
 import { ExportModal } from './components/ExportModal';
@@ -12,34 +18,152 @@ import { useKidCadStore } from './store/useKidCadStore';
 
 export const App: React.FC = () => {
   const mode = useKidCadStore((s) => s.mode);
+  const setMode = useKidCadStore((s) => s.setMode);
   const toastMessage = useKidCadStore((s) => s.toastMessage);
+
+  const [sketchTool, setSketchTool] = useState<SketchDrawTool>('star');
+  const [mobileSketchView, setMobileSketchView] = useState<'2d' | '3d'>('2d');
+  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#FFF9F0]">
       <TopBar />
 
-      <main className="relative flex flex-1 overflow-hidden">
+      <main className="relative flex min-h-0 flex-1 overflow-hidden">
         {mode === 'home' ? (
           <HomeScreen />
         ) : (
-          <div className="flex h-full w-full flex-col-reverse lg:flex-row">
-            {/* Side Tool Panel */}
-            <aside className="z-20 h-[44%] w-full shrink-0 border-t-2 border-slate-200 lg:h-full lg:w-[340px] lg:border-t-0 lg:border-r-2 xl:w-[370px]">
-              {mode === 'sketch' && <SketchModePanel />}
-              {mode === 'voxel' && <VoxelModePanel />}
-              {mode === 'shape' && <ShapeLabPanel />}
-            </aside>
+          <>
+            {/* ===== DESKTOP / TABLET LANDSCAPE (md+) ===== */}
+            <div className="hidden h-full w-full md:flex">
+              <aside className="z-20 h-full w-[312px] shrink-0 overflow-hidden border-r-2 border-slate-200 bg-white lg:w-[330px]">
+                {mode === 'sketch' && (
+                  <SketchModePanel tool={sketchTool} setTool={setSketchTool} />
+                )}
+                {mode === 'voxel' && <VoxelModePanel />}
+                {mode === 'shape' && <ShapeLabPanel />}
+              </aside>
 
-            {/* Shared 3D Print Bed Viewport */}
-            <section className="relative h-[56%] w-full flex-1 lg:h-full">
-              <Viewport3D />
-            </section>
-          </div>
+              <section className="relative h-full min-w-0 flex-1">
+                <Viewport3D />
+              </section>
+            </div>
+
+            {/* ===== MOBILE PORTRAIT (< md) ===== */}
+            <div className="flex h-full w-full flex-col md:hidden">
+              {/* Main Visual Stage (60%+ of screen height!) */}
+              <section className="relative min-h-0 flex-1 overflow-hidden bg-[#E8F3FF]">
+                {mode === 'sketch' && (
+                  <div className="pointer-events-auto absolute left-1/2 top-2.5 z-30 flex -translate-x-1/2 items-center rounded-xl bg-white/95 p-1 shadow-md ring-1 ring-slate-900/10">
+                    <button
+                      type="button"
+                      onClick={() => setMobileSketchView('2d')}
+                      className={`h-8 rounded-lg px-3 text-xs font-extrabold transition ${
+                        mobileSketchView === '2d'
+                          ? 'bg-[#F77F00] text-white shadow-sm'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      2D Pad
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMobileSketchView('3d')}
+                      className={`h-8 rounded-lg px-3 text-xs font-extrabold transition ${
+                        mobileSketchView === '3d'
+                          ? 'bg-[#2B7DE9] text-white shadow-sm'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      3D View
+                    </button>
+                  </div>
+                )}
+
+                {mode === 'sketch' && mobileSketchView === '2d' ? (
+                  <div className="flex h-full w-full flex-col items-center justify-center px-5 pb-16 pt-12">
+                    <SketchPadCanvas tool={sketchTool} />
+                    <FloatingColorDock />
+                  </div>
+                ) : (
+                  <Viewport3D />
+                )}
+              </section>
+
+              {/* Expandable Bottom Tool Sheet */}
+              <div
+                className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-3xl border-t-2 border-slate-200 bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
+                  mobileSheetExpanded ? 'h-[260px]' : 'h-[112px]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetExpanded((v) => !v)}
+                  className="flex h-8 w-full shrink-0 items-center justify-center gap-1.5 border-b border-slate-100 bg-slate-50/70 text-[11px] font-extrabold text-slate-600"
+                >
+                  <span className="h-1 w-9 rounded-full bg-slate-300" />
+                  <span className="ml-1">
+                    {mobileSheetExpanded ? 'Less' : 'More Tools'}
+                  </span>
+                  {mobileSheetExpanded ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  )}
+                </button>
+
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  {mode === 'sketch' && (
+                    <SketchModePanel
+                      tool={sketchTool}
+                      setTool={setSketchTool}
+                      hideCanvas
+                    />
+                  )}
+                  {mode === 'voxel' && <VoxelModePanel />}
+                  {mode === 'shape' && <ShapeLabPanel />}
+                </div>
+              </div>
+
+              {/* Fixed Bottom Navigation Bar (54px) */}
+              <nav
+                aria-label="Mobile creator modes"
+                className="grid h-[54px] shrink-0 grid-cols-3 gap-1 border-t border-slate-200 bg-white px-2 py-1"
+              >
+                {[
+                  { id: 'sketch' as const, label: 'Sketch', icon: PencilRuler },
+                  { id: 'voxel' as const, label: 'Build', icon: Boxes },
+                  { id: 'shape' as const, label: 'Shapes', icon: Shapes },
+                ].map((m) => {
+                  const Icon = m.icon;
+                  const active = mode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setMode(m.id);
+                        setMobileSheetExpanded(false);
+                      }}
+                      className={`flex flex-col items-center justify-center rounded-xl text-[11px] font-extrabold transition ${
+                        active
+                          ? 'bg-sky-100 text-sky-700'
+                          : 'text-slate-500 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon className="h-4.5 w-4.5" />
+                      <span>{m.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          </>
         )}
 
-        {/* Friendly Toast Banner */}
+        {/* Friendly Toast Banner (top-center, never overlaps Size badge or Color Dock!) */}
         {toastMessage && (
-          <div className="pointer-events-none fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-2xl bg-slate-900/90 px-5 py-2.5 text-sm font-extrabold text-white shadow-xl backdrop-blur">
+          <div className="pointer-events-none fixed left-1/2 top-[62px] z-[60] max-w-[calc(100%-32px)] -translate-x-1/2 truncate rounded-2xl bg-slate-900/90 px-4 py-2 text-xs font-extrabold text-white shadow-xl backdrop-blur sm:text-sm">
             {toastMessage}
           </div>
         )}

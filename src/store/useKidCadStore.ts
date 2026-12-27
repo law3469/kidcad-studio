@@ -173,8 +173,9 @@ interface KidCadState {
   dropFloatingVoxels: () => void;
 
   // Toy kit actions
-  loadToyKit: (kitId: ToyKitId) => void;
+  loadToyKit: (kitId: ToyKitId, replaceExisting?: boolean) => void;
   toggleToySocket: (kitId: ToyKitId, socketId: string) => void;
+  autoMergeCurrentToNozzleLimit: () => void;
 
   // Sketch actions
   updateSketch: (patch: Partial<SketchData>, skipHistory?: boolean) => void;
@@ -482,7 +483,18 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     get().pushHistory();
     const { activeColor, objects } = get();
     const count = objects.filter((o) => o.kind === 'primitive').length;
-    const offset = ((count % 5) - 2) * 4;
+    const offsets: [number, number][] = [
+      [0, 0],
+      [24, 0],
+      [-24, 0],
+      [0, 24],
+      [0, -24],
+      [24, 24],
+      [-24, 24],
+      [24, -24],
+      [-24, -24],
+    ];
+    const [ox, oz] = objects.length === 0 ? [0, 0] : offsets[(count + (objects.some((o) => o.kind !== 'primitive') ? 1 : 0)) % offsets.length];
     const defaultY = type === 'torus' ? 10 : type === 'text' ? 2 : 10;
     const newObj: SceneObject = {
       id: genId('prim'),
@@ -491,7 +503,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
       primitiveType: type,
       text: type === 'text' ? text : undefined,
       color: activeColor,
-      position: [offset, defaultY, offset],
+      position: [ox, defaultY, oz],
       rotation: [0, 0, 0],
       scale: [1, 1, 1],
       isHole: false,
@@ -773,7 +785,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     get().showToast(`Dropped ${moved} floating block${moved > 1 ? 's' : ''} down to the bed!`);
   },
 
-  loadToyKit: (kitId) => {
+  loadToyKit: (kitId, replaceExisting = true) => {
     const kit = TOY_KITS.find((k) => k.id === kitId);
     if (!kit) return;
     get().pushHistory();
@@ -797,6 +809,9 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
       return best;
     };
 
+    const nonToy = replaceExisting ? [] : get().objects.filter((o) => o.kind !== 'toy_part');
+    const offsetX = !replaceExisting && nonToy.length > 0 ? 36 : 0;
+
     const parts: SceneObject[] = kit.sockets.map((sock) => ({
       id: genId('toy'),
       name: `${kit.name} ${sock.label}`,
@@ -805,19 +820,25 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
       partKind: sock.partKind,
       socketId: sock.socketId,
       color: pickColor(sock.defaultColor),
-      position: [...sock.position],
+      position: [sock.position[0] + offsetX, sock.position[1], sock.position[2]],
       rotation: [...sock.rotation],
       scale: [...sock.scale],
     }));
 
-    // Replace existing toy parts of same kit or clear previous kit parts
-    const nonToy = get().objects.filter((o) => o.kind !== 'toy_part');
     if (get().soundEnabled) sfx.success();
     set({
       objects: [...nonToy, ...parts],
       selectedIds: [],
     });
-    get().showToast(`Loaded ${kit.name}! Click any part to recolor or toggle.`);
+    get().showToast(`Loaded ${kit.name}! Tap any part to recolor or toggle.`);
+  },
+
+  autoMergeCurrentToNozzleLimit: () => {
+    const used = get().getUsedColors();
+    const limit = get().nozzleLimit;
+    if (used.length <= limit) return;
+    set({ pendingNozzlePrompt: { targetLimit: limit, usedColors: used } });
+    get().confirmAutoMergeColors();
   },
 
   toggleToySocket: (kitId, socketId) => {

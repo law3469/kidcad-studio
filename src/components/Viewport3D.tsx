@@ -2,7 +2,16 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, ThreeEvent, useThree } from '@react-three/fiber';
 import { OrbitControls, TransformControls, Text, Grid } from '@react-three/drei';
 import * as THREE from 'three';
-import { AlertTriangle, Maximize2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowDownToLine,
+  Maximize2,
+  Redo2,
+  RotateCcw,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
+import { FloatingColorDock } from './FloatingColorDock';
 import { useKidCadStore } from '../store/useKidCadStore';
 import { BED_PRESETS, VOXEL_SIZE_MM } from '../utils/constants';
 import {
@@ -514,6 +523,14 @@ export const Viewport3D: React.FC = () => {
   const objects = useKidCadStore((s) => s.objects);
   const bedId = useKidCadStore((s) => s.bedId);
   const requestShrinkToFit = useKidCadStore((s) => s.requestShrinkToFit);
+  const past = useKidCadStore((s) => s.past);
+  const future = useKidCadStore((s) => s.future);
+  const undo = useKidCadStore((s) => s.undo);
+  const redo = useKidCadStore((s) => s.redo);
+  const requestAutoDrop = useKidCadStore((s) => s.requestAutoDrop);
+  const triggerCameraReset = useKidCadStore((s) => s.triggerCameraReset);
+  const setClearConfirmOpen = useKidCadStore((s) => s.setClearConfirmOpen);
+
   const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
 
   const stats = useMemo(() => computePrintStats(objects, bed), [objects, bed]);
@@ -535,17 +552,83 @@ export const Viewport3D: React.FC = () => {
         <SceneController objectRefs={objectRefs} outOfBoundsIds={outOfBoundsIds} />
       </Canvas>
 
-      {/* Friendly Bounds Warning Banner */}
+      {/* Floating Top-Left Utility Pill */}
+      <div className="pointer-events-auto absolute left-2.5 top-2.5 z-20 flex items-center gap-0.5 rounded-2xl bg-white/92 p-1 shadow-md ring-1 ring-slate-900/10 backdrop-blur sm:left-3 sm:top-3 sm:gap-1">
+        <button
+          type="button"
+          onClick={undo}
+          disabled={past.length === 0}
+          aria-label="Undo"
+          title="Undo"
+          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100 disabled:opacity-35"
+        >
+          <Undo2 className="h-4 w-4" />
+          <span className="hidden lg:inline">Undo</span>
+        </button>
+        <button
+          type="button"
+          onClick={redo}
+          disabled={future.length === 0}
+          aria-label="Redo"
+          title="Redo"
+          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100 disabled:opacity-35"
+        >
+          <Redo2 className="h-4 w-4" />
+        </button>
+        <div className="mx-0.5 h-5 w-px bg-slate-200" />
+        <button
+          type="button"
+          onClick={requestAutoDrop}
+          aria-label="Auto-drop to bed"
+          title="Auto-Drop to Bed (Y=0)"
+          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-sky-700 hover:bg-sky-50"
+        >
+          <ArrowDownToLine className="h-4 w-4" />
+          <span className="hidden sm:inline">Drop</span>
+        </button>
+        <button
+          type="button"
+          onClick={triggerCameraReset}
+          aria-label="Reset camera"
+          title="Reset Camera"
+          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100"
+        >
+          <RotateCcw className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setClearConfirmOpen(true)}
+          disabled={objects.length === 0}
+          aria-label="Clear bed"
+          title="Clear Bed"
+          className="flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-rose-600 hover:bg-rose-50 disabled:opacity-35"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Floating Top-Right Live Size Badge */}
+      {objects.length > 0 && (
+        <div className="pointer-events-none absolute right-2.5 top-2.5 z-10 flex items-center gap-1.5 rounded-xl bg-white/90 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 shadow-md ring-1 ring-slate-900/10 backdrop-blur sm:right-3 sm:top-3 sm:text-xs">
+          <span>
+            {stats.widthMm}×{stats.depthMm}×{stats.heightMm}mm
+          </span>
+          <span className="hidden text-slate-300 sm:inline">|</span>
+          <span className="hidden text-slate-500 sm:inline">~{stats.estimatedMinutes}m</span>
+        </div>
+      )}
+
+      {/* Friendly Bounds Warning Banner (positioned below floating top row) */}
       {stats.outOfBounds && (
-        <div className="pointer-events-auto absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-red-300 bg-red-50/95 px-4 py-2.5 shadow-lg backdrop-blur">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-red-700">
-            <AlertTriangle className="h-5 w-5 shrink-0" />
-            <span>Whoa! Too big for the {bed.name} — click Shrink to Fit!</span>
+        <div className="pointer-events-auto absolute left-1/2 top-14 z-20 flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-red-300 bg-red-50/95 px-3.5 py-2 shadow-lg backdrop-blur">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold text-red-700">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>Too big for {bed.name}!</span>
           </div>
           <button
             type="button"
             onClick={requestShrinkToFit}
-            className="toy-btn flex h-9 items-center gap-1.5 rounded-xl bg-red-600 px-3 text-xs font-extrabold text-white shadow hover:bg-red-700"
+            className="toy-btn flex h-8 items-center gap-1 rounded-xl bg-red-600 px-3 text-xs font-extrabold text-white shadow hover:bg-red-700"
           >
             <Maximize2 className="h-3.5 w-3.5" />
             Shrink to Fit
@@ -553,16 +636,8 @@ export const Viewport3D: React.FC = () => {
         </div>
       )}
 
-      {/* Subtle Live Size Badge */}
-      {objects.length > 0 && (
-        <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-xl bg-white/85 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm backdrop-blur">
-          <span>
-            Size: {stats.widthMm} × {stats.depthMm} × {stats.heightMm} mm
-          </span>
-          <span className="text-slate-300">|</span>
-          <span>~{stats.estimatedMinutes} min</span>
-        </div>
-      )}
+      {/* Floating Bottom-Center 9-Color Filament Dock */}
+      <FloatingColorDock />
     </div>
   );
 };

@@ -1,21 +1,17 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Box,
+  ChevronDown,
   Download,
   FolderHeart,
-  Home,
   Palette,
   Printer,
-  Redo2,
-  RotateCcw,
-  Trash2,
-  Undo2,
   Volume2,
   VolumeX,
-  ArrowDownToLine,
+  X,
 } from 'lucide-react';
 import { BED_PRESETS } from '../utils/constants';
-import { NozzleLimit, BedPresetId } from '../types/scene';
+import { BedPresetId, NozzleLimit } from '../types/scene';
 import { useKidCadStore } from '../store/useKidCadStore';
 
 const NOZZLE_OPTIONS: NozzleLimit[] = [1, 2, 3, 4, 9];
@@ -29,37 +25,49 @@ export const TopBar: React.FC = () => {
   const requestNozzleLimit = useKidCadStore((s) => s.requestNozzleLimit);
   const objects = useKidCadStore((s) => s.objects);
   const getUsedColors = useKidCadStore((s) => s.getUsedColors);
-  const past = useKidCadStore((s) => s.past);
-  const future = useKidCadStore((s) => s.future);
-  const undo = useKidCadStore((s) => s.undo);
-  const redo = useKidCadStore((s) => s.redo);
   const soundEnabled = useKidCadStore((s) => s.soundEnabled);
   const toggleSound = useKidCadStore((s) => s.toggleSound);
-  const triggerCameraReset = useKidCadStore((s) => s.triggerCameraReset);
   const setExportModalOpen = useKidCadStore((s) => s.setExportModalOpen);
   const setGalleryOpen = useKidCadStore((s) => s.setGalleryOpen);
-  const setClearConfirmOpen = useKidCadStore((s) => s.setClearConfirmOpen);
-  const requestAutoDrop = useKidCadStore((s) => s.requestAutoDrop);
   const gallery = useKidCadStore((s) => s.gallery);
 
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const popRef = useRef<HTMLDivElement | null>(null);
+
   const usedCount = React.useMemo(() => getUsedColors().length, [objects, getUsedColors]);
+  const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
+  const isOver = usedCount > nozzleLimit;
+  const isFull = usedCount >= nozzleLimit;
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (popoverOpen && popRef.current && !popRef.current.contains(e.target as Node)) {
+        setPopoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [popoverOpen]);
 
   return (
-    <header className="z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-200/80 bg-white/95 px-3 py-2 shadow-sm backdrop-blur">
-      {/* Left: Brand & Home */}
-      <div className="flex items-center gap-2">
+    <header className="relative z-40 flex h-[54px] w-full shrink-0 items-center justify-between gap-2 border-b-2 border-slate-200/80 bg-white/95 px-2.5 shadow-sm backdrop-blur sm:px-3.5">
+      {/* Left: Brand & Desktop Mode Switcher */}
+      <div className="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
           onClick={() => setMode('home')}
-          className="toy-btn flex h-11 items-center gap-2 rounded-2xl bg-gradient-to-br from-[#2B7DE9] to-[#7B2CBF] px-3.5 text-white shadow-toy"
+          className="toy-btn flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-br from-[#2B7DE9] to-[#7B2CBF] px-3 text-white shadow-toy"
           title="Back to Home Modes"
         >
-          <Box className="h-5 w-5" />
-          <span className="font-display text-lg font-bold tracking-tight">KidCAD</span>
+          <Box className="h-4.5 w-4.5 shrink-0" />
+          <span className="font-display text-base font-bold tracking-tight">KidCAD</span>
         </button>
 
         {mode !== 'home' && (
-          <div className="hidden xl:flex items-center gap-1 rounded-2xl bg-slate-100 p-1">
+          <nav
+            aria-label="Creator modes"
+            className="hidden md:flex items-center gap-1 rounded-xl bg-slate-100 p-1"
+          >
             {[
               { id: 'sketch', label: 'Sketch' },
               { id: 'voxel', label: 'Blocks & Toys' },
@@ -69,7 +77,7 @@ export const TopBar: React.FC = () => {
                 key={m.id}
                 type="button"
                 onClick={() => setMode(m.id as 'sketch' | 'voxel' | 'shape')}
-                className={`h-9 rounded-xl px-3 text-sm font-bold transition ${
+                className={`h-8 rounded-lg px-3 text-xs font-extrabold transition ${
                   mode === m.id
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -78,156 +86,174 @@ export const TopBar: React.FC = () => {
                 {m.label}
               </button>
             ))}
-          </div>
+          </nav>
         )}
       </div>
 
-      {/* Center: Bed Size & Nozzle Limiter */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1.5 rounded-2xl border-2 border-slate-200 bg-slate-50 px-2.5 py-1">
-          <Printer className="h-4 w-4 text-sky-600 shrink-0" />
-          <select
-            aria-label="Printer Bed Preset"
-            value={bedId}
-            onChange={(e) => setBedId(e.target.value as BedPresetId)}
-            className="h-9 bg-transparent text-sm font-bold text-slate-800 outline-none cursor-pointer"
-          >
-            {BED_PRESETS.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name} ({b.badge})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-1.5 rounded-2xl border-2 border-slate-200 bg-slate-50 px-2.5 py-1">
-          <Palette className="h-4 w-4 text-purple-600 shrink-0" />
-          <span className="hidden sm:inline text-xs font-extrabold uppercase tracking-wide text-slate-500">
-            Nozzles:
-          </span>
-          <div className="flex items-center gap-1">
-            {NOZZLE_OPTIONS.map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => requestNozzleLimit(n)}
-                className={`h-8 min-w-[32px] rounded-xl px-2 text-xs font-extrabold transition ${
-                  nozzleLimit === n
-                    ? 'bg-[#7B2CBF] text-white shadow-sm'
-                    : 'bg-white text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {n === 9 ? 'All (9)' : n}
-              </button>
-            ))}
-          </div>
-          <span
-            className={`hidden md:inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${
-              usedCount >= nozzleLimit
-                ? 'bg-amber-100 text-amber-800'
-                : 'bg-emerald-100 text-emerald-800'
+      {/* Right: Single Printer Chip Popover + Gallery + Export (Always fits 390px!) */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        {/* Printer & Nozzle Chip */}
+        <div ref={popRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setPopoverOpen((v) => !v)}
+            aria-expanded={popoverOpen}
+            aria-label="Printer and nozzle settings"
+            className={`toy-btn flex h-10 items-center gap-1.5 rounded-xl border-2 px-2.5 text-xs font-extrabold transition ${
+              isOver
+                ? 'border-amber-400 bg-amber-50 text-amber-900'
+                : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
             }`}
           >
-            {usedCount}/{nozzleLimit}
-          </span>
+            <span
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                isOver ? 'bg-red-500' : isFull ? 'bg-amber-400' : 'bg-emerald-500'
+              }`}
+            />
+            <span className="sm:hidden">
+              {bed.shortName} • {usedCount}/{nozzleLimit}
+            </span>
+            <span className="hidden sm:inline">
+              {bed.name} • {usedCount}/{nozzleLimit} Colors
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
+          </button>
+
+          {popoverOpen && (
+            <div className="fixed right-2.5 top-[60px] z-50 w-[290px] rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-2xl sm:absolute sm:right-0 sm:top-12">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="font-display text-base font-bold text-slate-900">
+                  Printer Settings
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPopoverOpen(false)}
+                  aria-label="Close printer settings"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Bed Preset */}
+              <div className="mb-3">
+                <label className="mb-1 flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  <Printer className="h-3.5 w-3.5 text-sky-600" />
+                  Build Plate Size
+                </label>
+                <select
+                  aria-label="Printer Bed Preset"
+                  value={bedId}
+                  onChange={(e) => setBedId(e.target.value as BedPresetId)}
+                  className="h-10 w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-2.5 text-xs font-extrabold text-slate-800 outline-none focus:border-sky-400"
+                >
+                  {BED_PRESETS.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.badge})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Nozzle Color Limit */}
+              <div className="mb-3">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                    <Palette className="h-3.5 w-3.5 text-purple-600" />
+                    Nozzle Colors
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                      isOver
+                        ? 'bg-red-100 text-red-700'
+                        : isFull
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {usedCount} / {nozzleLimit} used
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-1">
+                  {NOZZLE_OPTIONS.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => requestNozzleLimit(n)}
+                      className={`h-9 rounded-xl text-xs font-extrabold transition ${
+                        nozzleLimit === n
+                          ? 'bg-[#7B2CBF] text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {n === 9 ? 'All' : n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Sound Effects */}
+              <button
+                type="button"
+                onClick={toggleSound}
+                className="flex h-10 w-full items-center justify-between rounded-xl bg-slate-50 px-3 text-xs font-extrabold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
+              >
+                <span className="flex items-center gap-2">
+                  {soundEnabled ? (
+                    <Volume2 className="h-4 w-4 text-amber-600" />
+                  ) : (
+                    <VolumeX className="h-4 w-4 text-slate-400" />
+                  )}
+                  Sound Effects
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                    soundEnabled ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {soundEnabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
-      </div>
 
-      {/* Right: Utility Actions & Export */}
-      <div className="flex items-center gap-1.5">
-        {mode !== 'home' && (
-          <>
-            <button
-              type="button"
-              onClick={undo}
-              disabled={past.length === 0}
-              title="Undo"
-              className="toy-btn flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-35"
-            >
-              <Undo2 className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={redo}
-              disabled={future.length === 0}
-              title="Redo"
-              className="toy-btn flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-35"
-            >
-              <Redo2 className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={requestAutoDrop}
-              title="Auto-Drop to Bed (Y=0)"
-              className="toy-btn hidden sm:flex h-11 items-center gap-1 rounded-2xl bg-sky-100 px-3 text-xs font-extrabold text-sky-800 hover:bg-sky-200"
-            >
-              <ArrowDownToLine className="h-4 w-4" />
-              Drop
-            </button>
-            <button
-              type="button"
-              onClick={triggerCameraReset}
-              title="Reset Camera"
-              className="toy-btn flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 hover:bg-slate-200"
-            >
-              <RotateCcw className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setClearConfirmOpen(true)}
-              disabled={objects.length === 0}
-              title="Clear Bed"
-              className="toy-btn flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-35"
-            >
-              <Trash2 className="h-5 w-5" />
-            </button>
-          </>
-        )}
-
-        <button
-          type="button"
-          onClick={toggleSound}
-          title={soundEnabled ? 'Mute sound effects' : 'Enable playful sound effects'}
-          className={`toy-btn flex h-11 w-11 items-center justify-center rounded-2xl ${
-            soundEnabled ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'
-          }`}
-        >
-          {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
-        </button>
-
+        {/* My Creations Gallery */}
         <button
           type="button"
           onClick={() => setGalleryOpen(true)}
+          aria-label="My Creations Gallery"
           title="My Creations Gallery"
-          className="toy-btn relative flex h-11 items-center gap-1.5 rounded-2xl bg-amber-100 px-3 text-sm font-extrabold text-amber-900 hover:bg-amber-200 shadow-toy"
+          className="toy-btn relative flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-900 shadow-toy hover:bg-amber-200 sm:w-auto sm:gap-1.5 sm:px-3"
         >
-          <FolderHeart className="h-5 w-5" />
-          <span className="hidden md:inline">My Creations</span>
+          <FolderHeart className="h-4.5 w-4.5 shrink-0" />
+          <span className="hidden lg:inline text-xs font-extrabold">Gallery</span>
           {gallery.length > 0 && (
-            <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white">
+            <span className="absolute -right-1 -top-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-black leading-none text-white sm:static sm:px-1.5">
               {gallery.length}
             </span>
           )}
         </button>
 
+        {/* Primary CTA */}
         {mode !== 'home' ? (
           <button
             type="button"
             onClick={() => setExportModalOpen(true)}
             disabled={objects.length === 0}
-            className="toy-btn flex h-11 items-center gap-2 rounded-2xl bg-emerald-500 px-4 text-sm font-extrabold text-white shadow-toy hover:bg-emerald-600 disabled:opacity-45"
+            className="toy-btn flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3 text-xs font-extrabold text-white shadow-toy hover:bg-emerald-600 disabled:opacity-45 sm:px-3.5 sm:text-sm"
           >
-            <Download className="h-5 w-5" />
-            <span>Export / Print</span>
+            <Download className="h-4 w-4 shrink-0" />
+            <span>Export</span>
+            <span className="hidden sm:inline">/ Print</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={() => setMode('sketch')}
-            className="toy-btn flex h-11 items-center gap-1.5 rounded-2xl bg-emerald-500 px-4 text-sm font-extrabold text-white shadow-toy hover:bg-emerald-600"
+            className="toy-btn flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-xs font-extrabold text-white shadow-toy hover:bg-emerald-600 sm:text-sm"
           >
-            <Home className="h-4 w-4 hidden" />
-            Start Designing
+            Start
           </button>
         )}
       </div>

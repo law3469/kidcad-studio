@@ -91,8 +91,16 @@ export const ExportModal: React.FC = () => {
     }
   };
 
+  const autoMergeCurrentToNozzleLimit = useKidCadStore((s) => s.autoMergeCurrentToNozzleLimit);
+  const overNozzleLimit = stats.colorCount > nozzleLimit;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Export and print settings"
+    >
       <div className="w-full max-w-lg rounded-3xl border-4 border-white bg-[#FFF9F0] p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -107,6 +115,7 @@ export const ExportModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setOpen(false)}
+            aria-label="Close export modal"
             className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-200 text-slate-700 hover:bg-slate-300"
           >
             <X className="h-5 w-5" />
@@ -122,10 +131,24 @@ export const ExportModal: React.FC = () => {
               {stats.widthMm}×{stats.depthMm}×{stats.heightMm}
             </div>
           </div>
-          <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-slate-200">
-            <Palette className="mx-auto mb-1 h-4 w-4 text-purple-600" />
+          <div
+            className={`rounded-2xl p-3 text-center shadow-sm ring-1 ${
+              overNozzleLimit
+                ? 'bg-amber-50 ring-amber-300'
+                : 'bg-white ring-slate-200'
+            }`}
+          >
+            <Palette
+              className={`mx-auto mb-1 h-4 w-4 ${
+                overNozzleLimit ? 'text-amber-600' : 'text-purple-600'
+              }`}
+            />
             <div className="text-[10px] font-extrabold uppercase text-slate-400">Colors</div>
-            <div className="font-display text-sm font-bold text-slate-800">
+            <div
+              className={`font-display text-sm font-bold ${
+                overNozzleLimit ? 'text-amber-800' : 'text-slate-800'
+              }`}
+            >
               {stats.colorCount} / {nozzleLimit}
             </div>
           </div>
@@ -154,6 +177,22 @@ export const ExportModal: React.FC = () => {
                 {getColorName(hex)}
               </span>
             ))}
+          </div>
+        )}
+
+        {overNozzleLimit && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+            <span className="flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+              Uses {stats.colorCount} colors (nozzle limit is {nozzleLimit}).
+            </span>
+            <button
+              type="button"
+              onClick={autoMergeCurrentToNozzleLimit}
+              className="rounded-xl bg-amber-500 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-sm hover:bg-amber-600"
+            >
+              Auto-merge to {nozzleLimit}
+            </button>
           </div>
         )}
 
