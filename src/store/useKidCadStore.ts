@@ -10,6 +10,7 @@ import {
   SceneObject,
   SketchData,
   ToyKitId,
+  ToyPartKind,
   TransformMode,
   VoxelKind,
   VoxelObject,
@@ -200,6 +201,7 @@ interface KidCadState {
   // Toy kit actions
   loadToyKit: (kitId: ToyKitId, replaceExisting?: boolean) => void;
   toggleToySocket: (kitId: ToyKitId, socketId: string) => void;
+  addAddonPart: (partKind: ToyPartKind, label: string) => void;
   autoMergeCurrentToNozzleLimit: () => void;
 
   // Sketch actions
@@ -999,6 +1001,33 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     if (used.length <= limit) return;
     set({ pendingNozzlePrompt: { targetLimit: limit, usedColors: used } });
     get().confirmAutoMergeColors();
+  },
+
+  addAddonPart: (partKind, label) => {
+    get().pushHistory();
+    const { activeColor, objects } = get();
+    const addonCount = objects.filter((o) => o.kind === 'toy_part' && o.partKind.startsWith('addon_')).length;
+    const xOff = ((addonCount % 4) - 1.5) * 14;
+    const newObj: SceneObject = {
+      id: genId('addon'),
+      name: label,
+      kind: 'toy_part',
+      kitId: 'gator',
+      partKind,
+      socketId: `addon_${partKind}_${Date.now()}`,
+      color: activeColor,
+      position: [xOff, 10, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    };
+    if (get().soundEnabled) sfx.pop();
+    set((s) => ({
+      objects: [...s.objects, newObj],
+      selectedIds: [newObj.id],
+      mode: 'shape',
+      saveStatus: 'dirty',
+    }));
+    get().showToast(`Added ${label}! Move, scale, or flip it onto your toy!`);
   },
 
   toggleToySocket: (kitId, socketId) => {

@@ -530,6 +530,130 @@ export function buildToyPartGeometry(kind: ToyPartKind): THREE.BufferGeometry {
       parts.push(body, tip, ...makeFrontPinSocket(4.2, 3.0, 2.9));
       return safeMerge(parts)!;
     }
+    case 'bead_heart': {
+      const shapes = createStampShapes('heart', 11.5);
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, 2.8, 0, Math.PI * 2, true);
+      shapes[0].holes.push(hole);
+      const g = new THREE.ExtrudeGeometry(shapes[0], { depth: 8, bevelEnabled: false });
+      g.rotateX(-Math.PI / 2);
+      return normalizeGeometry(g);
+    }
+    case 'bead_star': {
+      const shape = createStarShape(12, 5.8, 5);
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, 2.8, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 8, bevelEnabled: false });
+      g.rotateX(-Math.PI / 2);
+      return normalizeGeometry(g);
+    }
+    case 'bead_round': {
+      const shape = new THREE.Shape();
+      shape.absarc(0, 0, 10.5, 0, Math.PI * 2, false);
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, 3.0, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 9, bevelEnabled: false });
+      g.rotateX(-Math.PI / 2);
+      return normalizeGeometry(g);
+    }
+    case 'bead_hex': {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const x = Math.cos(a) * 11;
+        const y = Math.sin(a) * 11;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, 3.0, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 9, bevelEnabled: false });
+      g.rotateX(-Math.PI / 2);
+      return normalizeGeometry(g);
+    }
+    case 'addon_crown': {
+      const shapes = createStampShapes('crown', 8.5);
+      const g = new THREE.ExtrudeGeometry(shapes[0], { depth: 6, bevelEnabled: false });
+      g.rotateX(-Math.PI / 2);
+      return normalizeGeometry(g);
+    }
+    case 'addon_tophat': {
+      const brim = new THREE.CylinderGeometry(8.2, 8.2, 1.8, 22);
+      brim.translate(0, 0.9, 0);
+      const top = new THREE.CylinderGeometry(5.5, 5.2, 9.5, 22);
+      top.translate(0, 6.2, 0);
+      return safeMerge([brim, top])!;
+    }
+    case 'addon_wings': {
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0);
+      wingShape.lineTo(14, 6);
+      wingShape.lineTo(10, 1);
+      wingShape.lineTo(12, -4);
+      wingShape.lineTo(4, -5);
+      wingShape.lineTo(0, 0);
+      const wL = new THREE.ExtrudeGeometry(wingShape, { depth: 2.2, bevelEnabled: false });
+      wL.rotateX(-Math.PI / 2);
+      wL.translate(1.5, 0, 0);
+      const wR = wL.clone();
+      wR.scale(-1, 1, 1);
+      return safeMerge([wL, wR])!;
+    }
+    case 'addon_spikes': {
+      const parts: THREE.BufferGeometry[] = [];
+      for (const z of [-6, 0, 6]) {
+        const s = new THREE.ConeGeometry(2.6, 6.2, 6);
+        s.translate(0, 3.1, z);
+        parts.push(s);
+      }
+      const rail = new THREE.BoxGeometry(3.2, 1.8, 16);
+      rail.translate(0, 0.9, 0);
+      parts.push(rail);
+      return safeMerge(parts)!;
+    }
+    case 'addon_bow': {
+      const l = new THREE.ConeGeometry(4.2, 7.5, 4);
+      l.rotateZ(Math.PI / 2);
+      l.translate(-3.8, 3, 0);
+      const r = new THREE.ConeGeometry(4.2, 7.5, 4);
+      r.rotateZ(-Math.PI / 2);
+      r.translate(3.8, 3, 0);
+      const c = new THREE.SphereGeometry(2.4, 14, 12);
+      c.translate(0, 3, 0);
+      return safeMerge([l, r, c])!;
+    }
+    case 'addon_eyes': {
+      const parts: THREE.BufferGeometry[] = [];
+      for (const x of [-4.2, 4.2]) {
+        const ball = new THREE.SphereGeometry(3.2, 16, 12);
+        ball.translate(x, 3.2, 0);
+        const pupil = new THREE.CylinderGeometry(1.4, 1.4, 1.6, 14);
+        pupil.rotateX(Math.PI / 2);
+        pupil.translate(x, 3.2, 2.7);
+        parts.push(ball, pupil);
+      }
+      return safeMerge(parts)!;
+    }
+    case 'addon_horns': {
+      const parts: THREE.BufferGeometry[] = [];
+      for (const side of [-1, 1]) {
+        const h = new THREE.ConeGeometry(2.6, 9, 10);
+        h.rotateZ(side * -0.35);
+        h.translate(side * 5.2, 4.2, 0);
+        parts.push(h);
+      }
+      return safeMerge(parts)!;
+    }
+    case 'addon_charm': {
+      const shape = createStarShape(7.5, 3.5, 5);
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 4, bevelEnabled: false });
+      g.rotateX(-Math.PI / 2);
+      return normalizeGeometry(g);
+    }
     case 'car_chassis': {
       const main = new THREE.BoxGeometry(20, 8, 38);
       const bumperF = new THREE.BoxGeometry(22, 5, 4);

@@ -67,7 +67,7 @@ export interface SketchData {
   physicalWidth: number; // mm target width on print bed
 }
 
-export type ToyKitId = 'gator' | 'snake' | 'car' | 'buddy' | 'rocket';
+export type ToyKitId = 'gator' | 'snake' | 'bead' | 'car' | 'buddy' | 'rocket';
 
 export type ToyPartKind =
   | 'gator_head'
@@ -80,6 +80,18 @@ export type ToyPartKind =
   | 'snake_head'
   | 'snake_seg'
   | 'snake_tail'
+  | 'bead_heart'
+  | 'bead_star'
+  | 'bead_round'
+  | 'bead_hex'
+  | 'addon_crown'
+  | 'addon_tophat'
+  | 'addon_wings'
+  | 'addon_spikes'
+  | 'addon_bow'
+  | 'addon_eyes'
+  | 'addon_horns'
+  | 'addon_charm'
   | 'car_chassis'
   | 'car_wheel'
   | 'car_cabin'

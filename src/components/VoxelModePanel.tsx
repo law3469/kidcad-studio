@@ -15,6 +15,7 @@ import {
 import { useKidCadStore } from '../store/useKidCadStore';
 import { TOY_KITS } from '../utils/toyKits';
 import { ToyKitId, VoxelKind } from '../types/scene';
+import { AddonsStrip } from './AddonsStrip';
 
 export const VoxelModePanel: React.FC<{ onSubTabChange?: () => void }> = ({
   onSubTabChange,
@@ -274,6 +275,8 @@ export const VoxelModePanel: React.FC<{ onSubTabChange?: () => void }> = ({
                 })}
               </div>
             </div>
+
+            <AddonsStrip />
           </>
         )}
       </div>

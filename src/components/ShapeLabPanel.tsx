@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useKidCadStore } from '../store/useKidCadStore';
 import { PrimitiveType } from '../types/scene';
+import { AddonsStrip } from './AddonsStrip';
 
 const PRIMITIVES: { type: PrimitiveType; label: string; icon: React.ReactNode }[] = [
   { type: 'box', label: 'Box', icon: <Box className="h-4 w-4" /> },
@@ -242,6 +243,8 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
               between two shapes and hit <span className="font-extrabold">Merge</span> to invent
               your own articulating toy!
             </div>
+
+            <AddonsStrip />
           </>
         )}
 
