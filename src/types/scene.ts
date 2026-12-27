@@ -1,4 +1,4 @@
-export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape' | 'bead' | 'pal';
+export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape' | 'bead' | 'pal' | 'flexi';
 export type VoxelSubTab = 'blocks' | 'toys';
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type NozzleLimit = 1 | 2 | 3 | 4 | 9;
@@ -216,6 +216,29 @@ export interface PalObject extends BaseSceneObject {
   pal: PalConfig;
 }
 
+export type FlexiCreatureId = 'gator' | 'snake' | 'dragon' | 'shark' | 'caterpillar';
+export type FlexiHeadId = 'gator' | 'snake' | 'dragon' | 'shark' | 'bug';
+export type FlexiTailId = 'spiky' | 'rattle' | 'spade' | 'fluke' | 'round';
+export type FlexiSidesId = 'none' | 'legs' | 'fins' | 'wings' | 'nubs';
+export type FlexiAddonId = 'none' | 'scutes' | 'spikes' | 'dorsal' | 'stripes' | 'dots';
+
+export interface FlexiConfig {
+  creature: FlexiCreatureId;
+  headId: FlexiHeadId;
+  tailId: FlexiTailId;
+  sidesId: FlexiSidesId;
+  addonId: FlexiAddonId;
+  links: number; // 3–10 total segments (head + body links + tail)
+  clearanceMm: number; // default 0.8mm radial & side
+  bodyColor: string;
+  accentColor: string;
+}
+
+export interface FlexiObject extends BaseSceneObject {
+  kind: 'flexi';
+  flexi: FlexiConfig;
+}
+
 export interface SketchObject extends BaseSceneObject {
   kind: 'sketch';
   sketch: SketchData;
@@ -228,7 +251,8 @@ export type SceneObject =
   | CsgGroupObject
   | SketchObject
   | BeadObject
-  | PalObject;
+  | PalObject
+  | FlexiObject;
 
 export interface GalleryItem {
   id: string;

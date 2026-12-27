@@ -4,6 +4,8 @@ import {
   BedPresetId,
   CreatorMode,
   CsgGroupObject,
+  FlexiConfig,
+  FlexiCreatureId,
   GalleryItem,
   MultiColorMode,
   NozzleLimit,
@@ -25,6 +27,7 @@ import {
   PAL_GEARS,
   PAL_HATS,
 } from '../catalog/palParts';
+import { DEFAULT_FLEXI_CONFIG, FLEXI_CREATURES } from '../catalog/flexiParts';
 import { BED_PRESETS, DEFAULT_SKETCH, FILAMENT_COLORS, VOXEL_SIZE_MM, hexDistance } from '../utils/constants';
 import { TOY_KITS } from '../utils/toyKits';
 import { sfx } from '../utils/sound';
@@ -107,6 +110,13 @@ export function getUsedColorsFromObjects(objects: SceneObject[]): string[] {
       if (item.bead.faceStyle !== 'carved') {
         set.add(item.bead.accentColor.toUpperCase());
       }
+    } else if (item.kind === 'pal') {
+      Object.values(item.pal.colors).forEach((hex) => {
+        if (hex) set.add(hex.toUpperCase());
+      });
+    } else if (item.kind === 'flexi') {
+      set.add(item.flexi.bodyColor.toUpperCase());
+      if (item.flexi.accentColor) set.add(item.flexi.accentColor.toUpperCase());
     } else if (item.kind === 'csg_group') {
       set.add(item.color.toUpperCase());
     } else {
@@ -246,6 +256,14 @@ interface KidCadState {
   randomizePal: () => void;
   syncPalToScene: () => void;
 
+  // Flexi Creature Lab actions
+  flexiConfig: FlexiConfig;
+  flexiWiggle: boolean;
+  updateFlexiConfig: (patch: Partial<FlexiConfig>, skipHistory?: boolean) => void;
+  selectFlexiCreature: (creature: FlexiCreatureId) => void;
+  toggleFlexiWiggle: () => void;
+  syncFlexiToScene: () => void;
+
   // Project / Gallery / Cloud Sync actions
   setProjectTitle: (title: string) => void;
   startNewDesign: (title?: string) => void;
@@ -295,6 +313,8 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   },
   palConfig: JSON.parse(JSON.stringify(DEFAULT_PAL_CONFIG)) as PalConfig,
   activePalSlot: 'body',
+  flexiConfig: JSON.parse(JSON.stringify(DEFAULT_FLEXI_CONFIG)) as FlexiConfig,
+  flexiWiggle: false,
 
   transformMode: 'translate',
   snapGrid: 1,
@@ -1275,8 +1295,69 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     set({ objects: nextObjects });
   },
 
+  updateFlexiConfig: (patch, skipHistory = false) => {
+    if (!skipHistory) get().pushHistory();
+    const nextFlexi: FlexiConfig = { ...get().flexiConfig, ...patch };
+    set({ flexiConfig: nextFlexi, saveStatus: 'dirty' });
+    get().syncFlexiToScene();
+  },
+
+  selectFlexiCreature: (creature) => {
+    get().pushHistory();
+    const meta = FLEXI_CREATURES.find((c) => c.id === creature) ?? FLEXI_CREATURES[0];
+    if (get().soundEnabled) sfx.pop();
+    set({
+      flexiConfig: JSON.parse(JSON.stringify(meta.preset)) as FlexiConfig,
+      activeProjectTitle: `Flexi ${meta.label}`,
+      saveStatus: 'dirty',
+    });
+    get().syncFlexiToScene();
+  },
+
+  toggleFlexiWiggle: () => {
+    set((s) => ({ flexiWiggle: !s.flexiWiggle }));
+  },
+
+  syncFlexiToScene: () => {
+    const { objects, flexiConfig } = get();
+    const existingIdx = objects.findIndex((o) => o.kind === 'flexi');
+    const flexiObj: SceneObject = {
+      id: existingIdx >= 0 ? objects[existingIdx].id : genId('flexi'),
+      name: `Flexi ${flexiConfig.creature}`,
+      kind: 'flexi',
+      color: flexiConfig.bodyColor,
+      position: existingIdx >= 0 ? objects[existingIdx].position : [0, 0, 0],
+      rotation: existingIdx >= 0 ? objects[existingIdx].rotation : [0, 0, 0],
+      scale: existingIdx >= 0 ? objects[existingIdx].scale : [1, 1, 1],
+      flexi: JSON.parse(JSON.stringify(flexiConfig)),
+    };
+    const nextObjects = [...objects];
+    if (existingIdx >= 0) nextObjects[existingIdx] = flexiObj;
+    else nextObjects.push(flexiObj);
+    set({ objects: nextObjects });
+  },
+
   openStarterKit: (kitId) => {
     const newId = genId('proj');
+    if (kitId === 'gator' || kitId === 'snake') {
+      const meta = FLEXI_CREATURES.find((c) => c.id === kitId) ?? FLEXI_CREATURES[0];
+      if (get().soundEnabled) sfx.success();
+      set({
+        activeProjectId: newId,
+        activeProjectTitle: `Flexi ${meta.label}`,
+        mode: 'flexi',
+        flexiConfig: JSON.parse(JSON.stringify(meta.preset)) as FlexiConfig,
+        flexiWiggle: true,
+        objects: [],
+        selectedIds: [],
+        past: [],
+        future: [],
+        workplaneY: 0,
+        saveStatus: 'dirty',
+      });
+      get().syncFlexiToScene();
+      return;
+    }
     if (kitId === 'buddy') {
       if (get().soundEnabled) sfx.success();
       set({

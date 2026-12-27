@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, ThreeEvent, useThree } from '@react-three/fiber';
+import { Canvas, ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, TransformControls, Text, Grid } from '@react-three/drei';
 import * as THREE from 'three';
 import {
@@ -16,6 +16,7 @@ import { FloatingColorDock } from './FloatingColorDock';
 import { computeLayerPlan } from '../utils/layerPlan';
 import { buildBeadColoredParts } from '../utils/beadBuilder';
 import { buildPalColoredParts } from '../utils/palBuilder';
+import { buildFlexiSegments, FlexiSegmentRender } from '../utils/flexiBuilder';
 import { useKidCadStore } from '../store/useKidCadStore';
 import { BED_PRESETS, VOXEL_SIZE_MM } from '../utils/constants';
 import {
@@ -54,6 +55,80 @@ function getFloatingVoxelIds(objects: SceneObject[]): Set<string> {
   return floating;
 }
 
+const FlexiAnimatedGroup: React.FC<{
+  segments: FlexiSegmentRender[];
+  wiggle: boolean;
+  emissiveColor: string;
+  emissiveIntensity: number;
+  clippingPlanes: THREE.Plane[] | undefined;
+  viewMode: '3d' | '2d';
+}> = ({ segments, wiggle, emissiveColor, emissiveIntensity, clippingPlanes, viewMode }) => {
+  const segRefs = useRef<(THREE.Group | null)[]>([]);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    for (let i = 0; i < segments.length; i++) {
+      const grp = segRefs.current[i];
+      if (!grp) continue;
+      if (wiggle) {
+        const wave = Math.sin(t * 4.2 - i * 0.65);
+        grp.rotation.x = wave * 0.08;
+        grp.position.y = Math.max(0, wave * 0.9 + 0.5) * (i === 0 ? 0.4 : 1);
+      } else {
+        grp.rotation.x = 0;
+        grp.position.y = 0;
+      }
+    }
+  });
+
+  return (
+    <group>
+      {segments.map((seg, i) => (
+        <group
+          key={seg.index}
+          ref={(el) => {
+            segRefs.current[i] = el;
+          }}
+          position={[0, 0, seg.zCenter]}
+        >
+          <mesh geometry={seg.bodyGeo} castShadow receiveShadow>
+            <meshStandardMaterial
+              color={seg.bodyColor}
+              roughness={0.38}
+              metalness={0.05}
+              emissive={emissiveColor}
+              emissiveIntensity={emissiveIntensity}
+              clippingPlanes={clippingPlanes}
+              clipShadows
+              side={clippingPlanes ? THREE.DoubleSide : THREE.FrontSide}
+            />
+          </mesh>
+          {seg.accentGeo && (
+            <mesh geometry={seg.accentGeo} castShadow receiveShadow>
+              <meshStandardMaterial
+                color={seg.accentColor}
+                roughness={0.36}
+                metalness={0.05}
+                emissive={emissiveColor}
+                emissiveIntensity={emissiveIntensity}
+                clippingPlanes={clippingPlanes}
+                clipShadows
+                side={clippingPlanes ? THREE.DoubleSide : THREE.FrontSide}
+              />
+            </mesh>
+          )}
+          {viewMode === '2d' && (
+            <lineSegments>
+              <edgesGeometry args={[seg.bodyGeo, 24]} />
+              <lineBasicMaterial color="#0F172A" transparent opacity={0.55} />
+            </lineSegments>
+          )}
+        </group>
+      ))}
+    </group>
+  );
+};
+
 const SceneObjectMesh: React.FC<{
   obj: SceneObject;
   isSelected: boolean;
@@ -71,6 +146,7 @@ const SceneObjectMesh: React.FC<{
   const paintVoxel = useKidCadStore((s) => s.paintVoxel);
   const recolorSelected = useKidCadStore((s) => s.recolorSelected);
   const setPalPartColor = useKidCadStore((s) => s.setPalPartColor);
+  const flexiWiggle = useKidCadStore((s) => s.flexiWiggle);
   const activeColor = useKidCadStore((s) => s.activeColor);
 
   const groupRef = useRef<THREE.Group | null>(null);
@@ -112,6 +188,11 @@ const SceneObjectMesh: React.FC<{
     return buildPalColoredParts(obj.pal);
   }, [obj.kind, obj.kind === 'pal' ? JSON.stringify(obj.pal) : null]);
 
+  const flexiSegments = useMemo(() => {
+    if (obj.kind !== 'flexi') return [];
+    return buildFlexiSegments(obj.flexi, false);
+  }, [obj.kind, obj.kind === 'flexi' ? JSON.stringify(obj.flexi) : null]);
+
   useEffect(() => {
     return () => {
       singleGeo?.dispose();
@@ -135,6 +216,15 @@ const SceneObjectMesh: React.FC<{
       palParts.forEach((p) => p.geometry.dispose());
     };
   }, [palParts]);
+
+  useEffect(() => {
+    return () => {
+      flexiSegments.forEach((s) => {
+        s.bodyGeo.dispose();
+        s.accentGeo?.dispose();
+      });
+    };
+  }, [flexiSegments]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
@@ -203,7 +293,16 @@ const SceneObjectMesh: React.FC<{
       onPointerDown={handlePointerDown}
       onContextMenu={handleContextMenu}
     >
-      {obj.kind === 'pal' ? (
+      {obj.kind === 'flexi' ? (
+        <FlexiAnimatedGroup
+          segments={flexiSegments}
+          wiggle={flexiWiggle}
+          emissiveColor={emissiveColor}
+          emissiveIntensity={emissiveIntensity}
+          clippingPlanes={clippingPlanes}
+          viewMode={viewMode}
+        />
+      ) : obj.kind === 'pal' ? (
         palParts.map((part, idx) => (
           <React.Fragment key={idx}>
             <mesh
