@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {
   AlertTriangle,
   ArrowDownToLine,
+  Layers,
   Maximize2,
   Redo2,
   RotateCcw,
@@ -12,6 +13,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { FloatingColorDock } from './FloatingColorDock';
+import { computeLayerPlan } from '../utils/layerPlan';
 import { useKidCadStore } from '../store/useKidCadStore';
 import { BED_PRESETS, VOXEL_SIZE_MM } from '../utils/constants';
 import {
@@ -152,6 +154,13 @@ const SceneObjectMesh: React.FC<{
     }
   };
 
+  const viewMode = useKidCadStore((s) => s.viewMode);
+  const sliceHeightMm = useKidCadStore((s) => s.sliceHeightMm);
+  const clippingPlanes = useMemo(() => {
+    if (sliceHeightMm === null) return undefined;
+    return [new THREE.Plane(new THREE.Vector3(0, -1, 0), sliceHeightMm)];
+  }, [sliceHeightMm]);
+
   const showFloatingWarn = gravityCheck && isFloating && obj.kind === 'voxel';
   const emissiveColor = isOutOfBounds
     ? '#EF4444'
@@ -171,15 +180,26 @@ const SceneObjectMesh: React.FC<{
     >
       {obj.kind === 'sketch' ? (
         sketchParts.map((part, idx) => (
-          <mesh key={idx} geometry={part.geometry} castShadow receiveShadow>
-            <meshStandardMaterial
-              color={part.color}
-              roughness={0.38}
-              metalness={0.05}
-              emissive={emissiveColor}
-              emissiveIntensity={emissiveIntensity}
-            />
-          </mesh>
+          <React.Fragment key={idx}>
+            <mesh geometry={part.geometry} castShadow receiveShadow>
+              <meshStandardMaterial
+                color={part.color}
+                roughness={0.38}
+                metalness={0.05}
+                emissive={emissiveColor}
+                emissiveIntensity={emissiveIntensity}
+                clippingPlanes={clippingPlanes}
+                clipShadows
+                side={clippingPlanes ? THREE.DoubleSide : THREE.FrontSide}
+              />
+            </mesh>
+            {viewMode === '2d' && (
+              <lineSegments>
+                <edgesGeometry args={[part.geometry, 24]} />
+                <lineBasicMaterial color="#0F172A" transparent opacity={0.55} />
+              </lineSegments>
+            )}
+          </React.Fragment>
         ))
       ) : singleGeo ? (
         <mesh geometry={singleGeo} castShadow receiveShadow>
@@ -192,6 +212,7 @@ const SceneObjectMesh: React.FC<{
               wireframe={false}
               emissive={isSelected ? '#38BDF8' : '#475569'}
               emissiveIntensity={isSelected ? 0.25 : 0.08}
+              clippingPlanes={clippingPlanes}
             />
           ) : (
             <meshStandardMaterial
@@ -200,16 +221,23 @@ const SceneObjectMesh: React.FC<{
               metalness={0.06}
               emissive={emissiveColor}
               emissiveIntensity={emissiveIntensity}
+              clippingPlanes={clippingPlanes}
+              clipShadows
+              side={clippingPlanes ? THREE.DoubleSide : THREE.FrontSide}
             />
           )}
         </mesh>
       ) : null}
 
-      {/* Crisp selection outline (keeps filament color 100% true!) */}
-      {isSelected && singleGeo && !obj.isHole && (
+      {/* Crisp selection outline OR dark 2D contour outline so single-color layers pop! */}
+      {singleGeo && !obj.isHole && (isSelected || viewMode === '2d') && (
         <lineSegments>
-          <edgesGeometry args={[singleGeo, 28]} />
-          <lineBasicMaterial color="#0EA5E9" transparent opacity={0.85} />
+          <edgesGeometry args={[singleGeo, 26]} />
+          <lineBasicMaterial
+            color={isSelected ? '#0EA5E9' : '#0F172A'}
+            transparent
+            opacity={isSelected ? 0.9 : 0.55}
+          />
         </lineSegments>
       )}
 
@@ -344,20 +372,29 @@ const SceneController: React.FC<{
     return () => setThumbnailGetter(null);
   }, [gl, scene, camera, setThumbnailGetter]);
 
-  // Aspect-aware camera reset or bed size change
+  const viewMode = useKidCadStore((s) => s.viewMode);
+
+  // Aspect-aware camera reset, view mode switch, or bed size change
   useEffect(() => {
     const aspect = Math.max(0.45, size.width / Math.max(1, size.height));
     const isPortrait = aspect < 0.95;
     const portraitBoost = isPortrait ? Math.min(2.15, 1.32 / aspect) : 1;
     const dist = Math.max(bed.width, bed.depth) * 1.32 * portraitBoost;
-    camera.position.set(dist * 0.78, dist * (isPortrait ? 0.8 : 0.68), dist * 0.92);
-    if (orbitRef.current) {
-      // Shift target slightly lower on portrait so the bed sits higher above the floating color dock
-      const targetY = isPortrait ? -Math.min(bed.height * 0.08, 6) : Math.min(bed.height * 0.1, 12);
-      orbitRef.current.target.set(0, targetY, 0);
-      orbitRef.current.update();
+    if (viewMode === '2d') {
+      camera.position.set(0, dist * 1.25, 0.01);
+      if (orbitRef.current) {
+        orbitRef.current.target.set(0, 0, 0);
+        orbitRef.current.update();
+      }
+    } else {
+      camera.position.set(dist * 0.78, dist * (isPortrait ? 0.8 : 0.68), dist * 0.92);
+      if (orbitRef.current) {
+        const targetY = isPortrait ? -Math.min(bed.height * 0.08, 6) : Math.min(bed.height * 0.1, 12);
+        orbitRef.current.target.set(0, targetY, 0);
+        orbitRef.current.update();
+      }
     }
-  }, [cameraResetTrigger, bed.width, bed.depth, bed.height, camera, size.width, size.height]);
+  }, [cameraResetTrigger, bed.width, bed.depth, bed.height, camera, size.width, size.height, viewMode]);
 
   // Auto-Drop selected (or all) objects flush to Y = 0
   useEffect(() => {
@@ -521,9 +558,10 @@ const SceneController: React.FC<{
         makeDefault
         enableDamping
         dampingFactor={0.08}
+        enableRotate={viewMode !== '2d'}
         maxPolarAngle={Math.PI / 2 - 0.03}
         minDistance={25}
-        maxDistance={420}
+        maxDistance={460}
       />
     </>
   );
@@ -533,6 +571,11 @@ export const Viewport3D: React.FC = () => {
   const objectRefs = useRef<Record<string, THREE.Group | null>>({});
   const objects = useKidCadStore((s) => s.objects);
   const bedId = useKidCadStore((s) => s.bedId);
+  const nozzleLimit = useKidCadStore((s) => s.nozzleLimit);
+  const viewMode = useKidCadStore((s) => s.viewMode);
+  const setViewMode = useKidCadStore((s) => s.setViewMode);
+  const sliceHeightMm = useKidCadStore((s) => s.sliceHeightMm);
+  const setSliceHeightMm = useKidCadStore((s) => s.setSliceHeightMm);
   const requestShrinkToFit = useKidCadStore((s) => s.requestShrinkToFit);
   const past = useKidCadStore((s) => s.past);
   const future = useKidCadStore((s) => s.future);
@@ -545,10 +588,20 @@ export const Viewport3D: React.FC = () => {
   const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
 
   const stats = useMemo(() => computePrintStats(objects, bed), [objects, bed]);
+  const layerPlan = useMemo(
+    () => computeLayerPlan(objects, nozzleLimit),
+    [objects, nozzleLimit]
+  );
   const outOfBoundsIds = useMemo(
     () => new Set(stats.outOfBoundsIds),
     [stats.outOfBoundsIds]
   );
+
+  const effectiveSlice =
+    sliceHeightMm === null
+      ? Math.max(0.2, layerPlan.maxHeightMm)
+      : Math.min(sliceHeightMm, Math.max(0.2, layerPlan.maxHeightMm));
+  const currentLayer = Math.max(1, Math.round(effectiveSlice / layerPlan.layerHeightMm));
 
   return (
     <div
@@ -557,8 +610,8 @@ export const Viewport3D: React.FC = () => {
     >
       <Canvas
         shadows
-        gl={{ preserveDrawingBuffer: true, antialias: true }}
-        camera={{ fov: 40, near: 0.5, far: 1200, position: [120, 100, 140] }}
+        gl={{ preserveDrawingBuffer: true, antialias: true, localClippingEnabled: true }}
+        camera={{ fov: 40, near: 0.5, far: 1400, position: [120, 100, 140] }}
       >
         <SceneController objectRefs={objectRefs} outOfBoundsIds={outOfBoundsIds} />
       </Canvas>
@@ -618,14 +671,87 @@ export const Viewport3D: React.FC = () => {
         </button>
       </div>
 
-      {/* Floating Top-Right Live Size Badge */}
-      {objects.length > 0 && (
-        <div className="pointer-events-none absolute right-2.5 top-2.5 z-10 flex items-center gap-1.5 rounded-xl bg-white/90 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 shadow-md ring-1 ring-slate-900/10 backdrop-blur sm:right-3 sm:top-3 sm:text-xs">
-          <span>
-            {stats.widthMm}×{stats.depthMm}×{stats.heightMm}mm
-          </span>
-          <span className="hidden text-slate-300 sm:inline">|</span>
-          <span className="hidden text-slate-500 sm:inline">~{stats.estimatedMinutes}m</span>
+      {/* Floating Top-Right: 3D | 2D Layer View Toggle + Size Badge */}
+      <div className="pointer-events-auto absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5 sm:right-3 sm:top-3">
+        <div className="flex items-center rounded-xl bg-white/95 p-1 shadow-md ring-1 ring-slate-900/10 backdrop-blur">
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('3d');
+              setSliceHeightMm(null);
+            }}
+            className={`h-7 rounded-lg px-2.5 text-[11px] font-extrabold transition ${
+              viewMode === '3d' ? 'bg-[#2B7DE9] text-white shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            3D
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('2d')}
+            className={`flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-extrabold transition ${
+              viewMode === '2d' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            <Layers className="h-3 w-3" />
+            2D
+          </button>
+        </div>
+
+        {objects.length > 0 && (
+          <div className="hidden items-center gap-1.5 rounded-xl bg-white/90 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 shadow-md ring-1 ring-slate-900/10 backdrop-blur sm:flex sm:text-xs">
+            <span>
+              {stats.widthMm}×{stats.depthMm}×{stats.heightMm}mm
+            </span>
+            <span className="text-slate-300">|</span>
+            <span className="text-slate-500">~{stats.estimatedMinutes}m</span>
+          </div>
+        )}
+      </div>
+
+      {/* Live Layer Slice Slider (shown in 2D Layers mode whenever objects exist) */}
+      {viewMode === '2d' && layerPlan.maxHeightMm > 0 && (
+        <div className="pointer-events-auto absolute bottom-[70px] left-1/2 z-20 flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 flex-col gap-1.5 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-xl ring-1 ring-slate-900/10 backdrop-blur">
+          <div className="flex items-center justify-between text-[11px] font-extrabold">
+            <span className="flex items-center gap-1.5 text-slate-800">
+              <Layers className="h-3.5 w-3.5 text-sky-600" />
+              Layer {currentLayer} / {layerPlan.totalLayers} ({effectiveSlice.toFixed(1)} mm)
+            </span>
+            {sliceHeightMm !== null && (
+              <button
+                type="button"
+                onClick={() => setSliceHeightMm(null)}
+                className="text-[10px] font-black text-sky-600 hover:underline"
+              >
+                Show Full
+              </button>
+            )}
+          </div>
+          <input
+            type="range"
+            min={layerPlan.layerHeightMm}
+            max={layerPlan.maxHeightMm}
+            step={layerPlan.layerHeightMm}
+            value={effectiveSlice}
+            onChange={(e) => setSliceHeightMm(Number(e.target.value))}
+            aria-label="Layer slice height in millimeters"
+            className="kid-slider w-full"
+          />
+          {layerPlan.pauseHeightsMm.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-amber-800">
+              <span>Pause & Swap at:</span>
+              {layerPlan.pauseHeightsMm.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => setSliceHeightMm(h)}
+                  className="rounded-full bg-amber-100 px-2 py-0.5 font-black text-amber-900 ring-1 ring-amber-300 hover:bg-amber-200"
+                >
+                  {h.toFixed(1)}mm
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

@@ -20,6 +20,7 @@ import {
   exportSTLsByColorZip,
   triggerDownload,
 } from '../utils/exportPipeline';
+import { computeLayerPlan } from '../utils/layerPlan';
 import { sfx } from '../utils/sound';
 
 export const ExportModal: React.FC = () => {
@@ -93,6 +94,10 @@ export const ExportModal: React.FC = () => {
 
   const colorMode = useKidCadStore((s) => s.colorMode);
   const autoMergeCurrentToNozzleLimit = useKidCadStore((s) => s.autoMergeCurrentToNozzleLimit);
+  const layerPlan = useMemo(
+    () => (open ? computeLayerPlan(objects, nozzleLimit) : null),
+    [open, objects, nozzleLimit]
+  );
   const isStrict = colorMode === 'single' || colorMode === 'ams';
   const overNozzleLimit = isStrict && stats.colorCount > nozzleLimit;
   const colorModeLabel =
@@ -111,7 +116,7 @@ export const ExportModal: React.FC = () => {
       aria-modal="true"
       aria-label="Export and print settings"
     >
-      <div className="w-full max-w-lg rounded-3xl border-4 border-white bg-[#FFF9F0] p-6 shadow-2xl">
+      <div className="nice-scroll max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border-4 border-white bg-[#FFF9F0] p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500 text-white shadow">
@@ -173,27 +178,62 @@ export const ExportModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Color Swatches Used */}
-        {stats.usedColors.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-200">
-            <span className="mr-1 text-xs font-extrabold text-slate-500">Filaments:</span>
-            {stats.usedColors.map((hex) => (
+        {/* Nozzle Slot Mapping (T0, T1, ...) */}
+        {layerPlan && layerPlan.slots.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-200">
+            <span className="mr-1 text-xs font-extrabold text-slate-500">Nozzle Slots:</span>
+            {layerPlan.slots.map((slot) => (
               <span
-                key={hex}
-                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700"
+                key={slot.label}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700"
               >
+                <span className="font-black text-slate-500">{slot.label}</span>
                 <span
                   className="h-3 w-3 rounded-full border border-slate-400"
-                  style={{ backgroundColor: hex }}
+                  style={{ backgroundColor: slot.color }}
                 />
-                {getColorName(hex)}
+                {slot.name}
               </span>
             ))}
           </div>
         )}
 
+        {/* Automatic Pause & Swap Layer Plan */}
+        {layerPlan && layerPlan.steps.length > 1 && (colorMode === 'layers' || layerPlan.needsManualSwap) && (
+          <div className="mb-3 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-950">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="font-extrabold text-amber-900">
+                Pause & Swap Plan ({layerPlan.layerHeightMm}mm layers)
+              </span>
+              <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black text-amber-900">
+                {layerPlan.pauseHeightsMm.length} swap{layerPlan.pauseHeightsMm.length > 1 ? 's' : ''}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              {layerPlan.steps.map((step, i) => (
+                <div key={i} className="flex items-center gap-2 text-[11px]">
+                  <span className="w-16 shrink-0 font-black text-amber-800">
+                    {step.pauseBeforeMm === null ? 'Start' : `Pause ${step.pauseBeforeMm.toFixed(1)}mm`}
+                  </span>
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-full border border-slate-500"
+                    style={{ backgroundColor: step.color }}
+                  />
+                  <span>
+                    {step.slotLabel} {step.colorName} (L{step.fromLayer}–{step.toLayer})
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[10px] text-amber-800/80">
+              In PrusaSlicer/Bambu/Orca: add pause (<code>M600</code>/<code>M601</code>) at each
+              height above. In Cura: <em>Pause at Height</em>.
+            </p>
+          </div>
+        )}
+
         {overNozzleLimit && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
             <span className="flex items-center gap-1.5">
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
               Uses {stats.colorCount} colors (nozzle limit is {nozzleLimit}).
@@ -208,22 +248,15 @@ export const ExportModal: React.FC = () => {
           </div>
         )}
 
-        {colorMode === 'layers' && stats.colorCount > 1 && (
-          <div className="mb-4 rounded-2xl border-2 border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900">
-            <strong>Swap by Layer:</strong> Start printing with the base filament color, then pause
-            & swap to the raised color once the base finishes.
-          </div>
-        )}
-
         {colorMode === 'parts' && stats.colorCount > 1 && (
-          <div className="mb-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900">
-            <strong>Separate Parts:</strong> Use the <em>Export by Color ZIP</em> button below to
-            print each filament color cleanly on your {bed.name}!
+          <div className="mb-3 rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900">
+            <strong>Separate Parts:</strong> Use <em>Export by Color ZIP</em> below to print each
+            filament slot cleanly on your {bed.name}!
           </div>
         )}
 
         {stats.outOfBounds && (
-          <div className="mb-4 flex items-center gap-2 rounded-2xl border-2 border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+          <div className="mb-3 flex items-center gap-2 rounded-2xl border-2 border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             Heads up! Your model extends outside the {bed.name} build plate. You can still export,
             or shrink it to fit first.

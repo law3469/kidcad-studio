@@ -131,6 +131,8 @@ interface KidCadState {
   lastSavedAt: number | null;
   saveStatus: 'saved' | 'saving' | 'dirty';
   workplaneY: number;
+  viewMode: '3d' | '2d';
+  sliceHeightMm: number | null;
 
   toastMessage: string | null;
   pendingAutoDrop: number;
@@ -142,6 +144,8 @@ interface KidCadState {
 
   // Actions
   setMode: (mode: CreatorMode) => void;
+  setViewMode: (v: '3d' | '2d') => void;
+  setSliceHeightMm: (h: number | null) => void;
   setVoxelSubTab: (tab: 'blocks' | 'toys') => void;
   setVoxelTool: (tool: VoxelTool) => void;
   setVoxelKind: (kind: VoxelKind) => void;
@@ -258,6 +262,8 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   lastSavedAt: null,
   saveStatus: 'saved',
   workplaneY: 0,
+  viewMode: '3d',
+  sliceHeightMm: null,
 
   past: [],
   future: [],
@@ -272,6 +278,15 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
         get().syncSketchToScene();
       }
     }
+  },
+
+  setViewMode: (viewMode) => {
+    if (get().soundEnabled) sfx.click();
+    set({ viewMode });
+  },
+
+  setSliceHeightMm: (sliceHeightMm) => {
+    set({ sliceHeightMm });
   },
 
   setVoxelSubTab: (tab) => {
