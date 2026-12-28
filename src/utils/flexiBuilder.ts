@@ -263,12 +263,12 @@ function buildSides(sidesId: FlexiSidesId, w: number): THREE.BufferGeometry | nu
     r.translate(w / 2 + 3.6, 0, 0);
     parts.push(l, r);
   } else if (sidesId === 'wings') {
-    const l = flatRoundedSlab(14.0, 2.8, 9.0, 1.6);
+    const l = flatRoundedSlab(15.5, 3.2, 10.2, 1.8);
     l.rotateY(0.32);
-    l.translate(-w / 2 - 6.0, 0, -0.5);
-    const r = flatRoundedSlab(14.0, 2.8, 9.0, 1.6);
+    l.translate(-w / 2 - 6.8, 0, -0.8);
+    const r = flatRoundedSlab(15.5, 3.2, 10.2, 1.8);
     r.rotateY(-0.32);
-    r.translate(w / 2 + 6.0, 0, -0.5);
+    r.translate(w / 2 + 6.8, 0, -0.8);
     parts.push(l, r);
   } else if (sidesId === 'nubs') {
     const l = new THREE.SphereGeometry(2.4, 10, 8);

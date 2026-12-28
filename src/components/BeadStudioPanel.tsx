@@ -71,10 +71,10 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fal
         ))}
       </div>
 
-      {/* Zero-Scroll Horizontal Active Tray */}
+      {/* Zero-Scroll Horizontal Active Tray (wraps cleanly on desktop!) */}
       <div className="shrink-0 border-b border-slate-100 px-2.5 py-2">
         {tab === 'letters' && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className={`flex items-center gap-1.5 ${compact ? 'overflow-x-auto pb-0.5' : 'flex-wrap'}`}>
             <input
               type="text"
               maxLength={8}
@@ -82,12 +82,12 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fal
               onChange={(e) => updateBeadConfig({ word: e.target.value }, true)}
               placeholder="NAME..."
               aria-label="Letters for beads"
-              className="h-11 w-28 shrink-0 rounded-xl border-2 border-slate-200 bg-slate-50 px-2.5 font-display text-sm font-bold uppercase tracking-wider text-slate-900 outline-none focus:border-rose-400"
+              className="h-10 w-24 shrink-0 rounded-xl border-2 border-slate-200 bg-slate-50 px-2 font-display text-sm font-bold uppercase tracking-wider text-slate-900 outline-none focus:border-rose-400"
             />
             {(
               [
-                { id: 'raised', label: '▲ Raised' },
-                { id: 'carved', label: '▼ Carved' },
+                { id: 'raised', label: '▲ Raise' },
+                { id: 'carved', label: '▼ Carve' },
                 { id: 'stamp', label: '★ Stamp' },
               ] as const
             ).map((fs) => (
@@ -95,7 +95,7 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fal
                 key={fs.id}
                 type="button"
                 onClick={() => setFace(fs.id)}
-                className={`toy-btn flex h-11 shrink-0 items-center justify-center rounded-xl px-2.5 text-[11px] font-extrabold ${
+                className={`toy-btn flex h-10 shrink-0 items-center justify-center rounded-xl px-2.5 text-[11px] font-extrabold ${
                   bead.faceStyle === fs.id
                     ? 'bg-rose-500 text-white shadow-sm'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -108,7 +108,7 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fal
         )}
 
         {tab === 'shape' && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className={`flex gap-1.5 ${compact ? 'overflow-x-auto pb-0.5' : 'flex-wrap'}`}>
             {SHAPES.map((sh) => (
               <button
                 key={sh.id}
@@ -128,7 +128,7 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fal
         )}
 
         {tab === 'stamps' && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className={`flex gap-1.5 ${compact ? 'overflow-x-auto pb-0.5' : 'flex-wrap'}`}>
             {STAMPS.map((st) => (
               <button
                 key={st.id}

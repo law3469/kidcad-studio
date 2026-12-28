@@ -67,16 +67,16 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fa
         ))}
       </div>
 
-      {/* Zero-Scroll Horizontal Active Tray */}
+      {/* Zero-Scroll Horizontal Active Tray (wraps cleanly on desktop!) */}
       <div className="shrink-0 border-b border-slate-100 px-2.5 py-2">
         {tab === 'creature' && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className={`flex gap-1.5 ${compact ? 'overflow-x-auto pb-0.5' : 'flex-wrap'}`}>
             {FLEXI_CREATURES.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => selectFlexiCreature(c.id)}
-                className={`toy-btn flex h-12 min-w-[58px] shrink-0 flex-col items-center justify-center rounded-xl px-2 text-[10px] font-extrabold ${
+                className={`toy-btn flex h-12 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
                   flexi.creature === c.id
                     ? 'bg-[#2A9D8F] text-white shadow-sm'
                     : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
@@ -89,87 +89,107 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fa
             <button
               type="button"
               onClick={toggleFlexiWiggle}
-              className={`toy-btn flex h-12 min-w-[64px] shrink-0 flex-col items-center justify-center rounded-xl px-2 text-[10px] font-extrabold ${
+              className={`toy-btn flex h-12 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
                 flexiWiggle
                   ? 'bg-amber-400 text-slate-900 shadow-sm'
                   : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
               }`}
             >
               {flexiWiggle ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              <span className="mt-0.5">{flexiWiggle ? 'Stop' : 'Wiggle'}</span>
+              <span className="mt-0.5">{flexiWiggle ? 'Stop' : 'Play'}</span>
             </button>
           </div>
         )}
 
         {tab === 'head' && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-            {FLEXI_HEADS.map((h) => (
-              <button
-                key={`h-${h.id}`}
-                type="button"
-                onClick={() => updateFlexiConfig({ headId: h.id })}
-                className={`toy-btn flex h-12 min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
-                  flexi.headId === h.id
-                    ? 'bg-[#2B7DE9] text-white shadow-sm'
-                    : 'bg-sky-50 text-sky-900 hover:bg-sky-100'
-                }`}
-              >
-                <span className="text-base leading-none">{h.emoji}</span>
-                <span className="mt-0.5">{h.label}</span>
-              </button>
-            ))}
-            <div className="mx-0.5 w-px shrink-0 bg-slate-200" />
-            {FLEXI_TAILS.map((tl) => (
-              <button
-                key={`t-${tl.id}`}
-                type="button"
-                onClick={() => updateFlexiConfig({ tailId: tl.id })}
-                className={`toy-btn flex h-12 min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
-                  flexi.tailId === tl.id
-                    ? 'bg-[#7B2CBF] text-white shadow-sm'
-                    : 'bg-purple-50 text-purple-900 hover:bg-purple-100'
-                }`}
-              >
-                <span className="text-base leading-none">{tl.emoji}</span>
-                <span className="mt-0.5">{tl.label}</span>
-              </button>
-            ))}
+          <div className={compact ? 'flex gap-1.5 overflow-x-auto pb-0.5' : 'flex flex-col gap-2'}>
+            <div className={compact ? 'flex gap-1.5' : 'flex flex-col gap-1'}>
+              {!compact && <span className="text-[10px] font-extrabold uppercase text-slate-400">Head</span>}
+              <div className="flex flex-wrap gap-1.5">
+                {FLEXI_HEADS.map((h) => (
+                  <button
+                    key={`h-${h.id}`}
+                    type="button"
+                    onClick={() => updateFlexiConfig({ headId: h.id })}
+                    className={`toy-btn flex h-11 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
+                      flexi.headId === h.id
+                        ? 'bg-[#2B7DE9] text-white shadow-sm'
+                        : 'bg-sky-50 text-sky-900 hover:bg-sky-100'
+                    }`}
+                  >
+                    <span className="text-base leading-none">{h.emoji}</span>
+                    <span className="mt-0.5">{h.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {compact && <div className="mx-0.5 w-px shrink-0 bg-slate-200" />}
+            <div className={compact ? 'flex gap-1.5' : 'flex flex-col gap-1'}>
+              {!compact && <span className="text-[10px] font-extrabold uppercase text-slate-400">Tail</span>}
+              <div className="flex flex-wrap gap-1.5">
+                {FLEXI_TAILS.map((tl) => (
+                  <button
+                    key={`t-${tl.id}`}
+                    type="button"
+                    onClick={() => updateFlexiConfig({ tailId: tl.id })}
+                    className={`toy-btn flex h-11 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
+                      flexi.tailId === tl.id
+                        ? 'bg-[#7B2CBF] text-white shadow-sm'
+                        : 'bg-purple-50 text-purple-900 hover:bg-purple-100'
+                    }`}
+                  >
+                    <span className="text-base leading-none">{tl.emoji}</span>
+                    <span className="mt-0.5">{tl.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
         {tab === 'sides' && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-            {FLEXI_SIDES.map((s) => (
-              <button
-                key={`s-${s.id}`}
-                type="button"
-                onClick={() => updateFlexiConfig({ sidesId: s.id })}
-                className={`toy-btn flex h-12 min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
-                  flexi.sidesId === s.id
-                    ? 'bg-[#F77F00] text-white shadow-sm'
-                    : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
-                }`}
-              >
-                <span className="text-base leading-none">{s.emoji}</span>
-                <span className="mt-0.5">{s.label}</span>
-              </button>
-            ))}
-            <div className="mx-0.5 w-px shrink-0 bg-slate-200" />
-            {FLEXI_ADDONS.map((a) => (
-              <button
-                key={`a-${a.id}`}
-                type="button"
-                onClick={() => updateFlexiConfig({ addonId: a.id })}
-                className={`toy-btn flex h-12 min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
-                  flexi.addonId === a.id
-                    ? 'bg-[#E63946] text-white shadow-sm'
-                    : 'bg-rose-50 text-rose-900 hover:bg-rose-100'
-                }`}
-              >
-                <span className="text-base leading-none">{a.emoji}</span>
-                <span className="mt-0.5">{a.label}</span>
-              </button>
-            ))}
+          <div className={compact ? 'flex gap-1.5 overflow-x-auto pb-0.5' : 'flex flex-col gap-2'}>
+            <div className={compact ? 'flex gap-1.5' : 'flex flex-col gap-1'}>
+              {!compact && <span className="text-[10px] font-extrabold uppercase text-slate-400">Sides</span>}
+              <div className="flex flex-wrap gap-1.5">
+                {FLEXI_SIDES.map((s) => (
+                  <button
+                    key={`s-${s.id}`}
+                    type="button"
+                    onClick={() => updateFlexiConfig({ sidesId: s.id })}
+                    className={`toy-btn flex h-11 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
+                      flexi.sidesId === s.id
+                        ? 'bg-[#F77F00] text-white shadow-sm'
+                        : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    }`}
+                  >
+                    <span className="text-base leading-none">{s.emoji}</span>
+                    <span className="mt-0.5">{s.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {compact && <div className="mx-0.5 w-px shrink-0 bg-slate-200" />}
+            <div className={compact ? 'flex gap-1.5' : 'flex flex-col gap-1'}>
+              {!compact && <span className="text-[10px] font-extrabold uppercase text-slate-400">Back Add-On</span>}
+              <div className="flex flex-wrap gap-1.5">
+                {FLEXI_ADDONS.map((a) => (
+                  <button
+                    key={`a-${a.id}`}
+                    type="button"
+                    onClick={() => updateFlexiConfig({ addonId: a.id })}
+                    className={`toy-btn flex h-11 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 text-[10px] font-extrabold ${
+                      flexi.addonId === a.id
+                        ? 'bg-[#E63946] text-white shadow-sm'
+                        : 'bg-rose-50 text-rose-900 hover:bg-rose-100'
+                    }`}
+                  >
+                    <span className="text-base leading-none">{a.emoji}</span>
+                    <span className="mt-0.5">{a.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 

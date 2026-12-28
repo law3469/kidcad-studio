@@ -102,7 +102,7 @@ export const TopBar: React.FC = () => {
                 ? '•'
                 : cloudSyncState === 'cloud'
                 ? 'Cloud ✓'
-                : 'Saved ✓'}
+                : 'Local ✓'}
             </span>
           </div>
         )}

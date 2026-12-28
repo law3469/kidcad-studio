@@ -60,10 +60,10 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fals
         ))}
       </div>
 
-      {/* Zero-Scroll Horizontal Active Tray */}
+      {/* Zero-Scroll Horizontal Active Tray (wraps cleanly on desktop!) */}
       <div className="shrink-0 border-b border-slate-100 px-2.5 py-2">
         {tab === 'body' && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className={`flex gap-1.5 ${compact ? 'overflow-x-auto pb-0.5' : 'flex-wrap'}`}>
             {PAL_BODIES.map((b) => (
               <button
                 key={b.id}
@@ -82,7 +82,7 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fals
             <button
               type="button"
               onClick={randomizePal}
-              className="toy-btn flex h-12 min-w-[64px] shrink-0 flex-col items-center justify-center rounded-xl bg-amber-100 px-2 text-[10px] font-extrabold text-amber-900 hover:bg-amber-200"
+              className="toy-btn flex h-12 min-w-[60px] shrink-0 flex-col items-center justify-center rounded-xl bg-amber-100 px-2 text-[10px] font-extrabold text-amber-900 hover:bg-amber-200"
             >
               <Dices className="h-4 w-4" />
               <span className="mt-0.5">Shuffle</span>
@@ -91,7 +91,7 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fals
         )}
 
         {tab === 'face' && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className={`flex gap-1.5 ${compact ? 'overflow-x-auto pb-0.5' : 'flex-wrap'}`}>
             {PAL_FACES.map((f) => (
               <button
                 key={f.id}
@@ -111,7 +111,7 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fals
         )}
 
         {tab === 'hat' && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className={`flex gap-1.5 ${compact ? 'overflow-x-auto pb-0.5' : 'flex-wrap'}`}>
             {PAL_HATS.map((h) => (
               <button
                 key={h.id}
@@ -131,7 +131,7 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fals
         )}
 
         {tab === 'gear' && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className={`flex gap-1.5 ${compact ? 'overflow-x-auto pb-0.5' : 'flex-wrap'}`}>
             {PAL_GEARS.map((g) => (
               <button
                 key={g.id}

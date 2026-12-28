@@ -15,6 +15,7 @@ import { BeadStudioPanel } from './components/BeadStudioPanel';
 import { PalStudioPanel } from './components/PalStudioPanel';
 import { FlexiStudioPanel } from './components/FlexiStudioPanel';
 import { ExportModal } from './components/ExportModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { GalleryDrawer } from './components/GalleryDrawer';
 import { ClearConfirmModal, NozzlePromptModal } from './components/Modals';
 import { useKidCadStore } from './store/useKidCadStore';
@@ -57,7 +58,7 @@ export const App: React.FC = () => {
           <>
             {/* ===== DESKTOP / TABLET LANDSCAPE (md+) ===== */}
             <div className="hidden h-full w-full md:flex">
-              <aside className="z-20 h-full w-[316px] shrink-0 overflow-hidden border-r-2 border-slate-200 bg-white lg:w-[336px]">
+              <aside className="z-20 h-full w-[348px] shrink-0 overflow-hidden border-r-2 border-slate-200 bg-white lg:w-[368px]">
                 {mode === 'sketch' && (
                   <SketchModePanel tool={sketchTool} setTool={setSketchTool} />
                 )}
@@ -122,7 +123,7 @@ export const App: React.FC = () => {
               {/* Zero-Scroll Bottom Dock + Expandable More Tools Sheet */}
               <div
                 className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200/80 bg-white/98 shadow-[0_-10px_28px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
-                  mobileSheetExpanded ? 'h-[280px]' : 'h-[152px]'
+                  mobileSheetExpanded ? 'h-[320px]' : 'h-[152px]'
                 }`}
               >
                 <button
@@ -212,7 +213,9 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      <ExportModal />
+      <ErrorBoundary label="Export">
+        <ExportModal />
+      </ErrorBoundary>
       <GalleryDrawer />
       <NozzlePromptModal />
       <ClearConfirmModal />
