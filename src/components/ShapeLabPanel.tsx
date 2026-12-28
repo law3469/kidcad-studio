@@ -217,7 +217,7 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = ({
       )}
 
       {/* Extra Details (desktop or expanded mobile sheet) */}
-      <div className="nice-scroll flex flex-1 flex-col gap-3 overflow-y-auto p-3">
+      <div className="flex flex-1 flex-col gap-2.5 p-3">
         {tab === 'add' && (
           <>
             <div className="flex items-center gap-2">

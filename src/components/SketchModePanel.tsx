@@ -136,18 +136,57 @@ export const SketchPadCanvas: React.FC<{ tool: SketchDrawTool }> = ({ tool }) =>
     const size = sketch.canvasSize;
     ctx.clearRect(0, 0, size, size);
 
+    const shapeKind = sketch.baseShape ?? 'square';
+    const traceBasePath = (pad: number) => {
+      const m = pad;
+      const w = size - pad * 2;
+      const cx = size / 2;
+      const cy = size / 2;
+      ctx.beginPath();
+      if (shapeKind === 'heart') {
+        const k = w / 26;
+        ctx.moveTo(cx, cy + 10 * k);
+        ctx.bezierCurveTo(cx - 14 * k, cy + 1 * k, cx - 15 * k, cy - 11 * k, cx - 6 * k, cy - 11 * k);
+        ctx.bezierCurveTo(cx - 2 * k, cy - 11 * k, cx, cy - 7 * k, cx, cy - 5 * k);
+        ctx.bezierCurveTo(cx, cy - 7 * k, cx + 2 * k, cy - 11 * k, cx + 6 * k, cy - 11 * k);
+        ctx.bezierCurveTo(cx + 15 * k, cy - 11 * k, cx + 14 * k, cy + 1 * k, cx, cy + 10 * k);
+        ctx.closePath();
+      } else if (shapeKind === 'pill') {
+        const ph = w * 0.62;
+        ctx.roundRect(m, cy - ph / 2, w, ph, ph / 2);
+      } else if (shapeKind === 'tag') {
+        const c = w * 0.18;
+        ctx.moveTo(m + c, m);
+        ctx.lineTo(m + w - c, m);
+        ctx.lineTo(m + w, m + c);
+        ctx.lineTo(m + w, m + w - c);
+        ctx.lineTo(m + w - c, m + w);
+        ctx.lineTo(m + c, m + w);
+        ctx.lineTo(m, m + w - c);
+        ctx.lineTo(m, m + c);
+        ctx.closePath();
+      } else if (shapeKind === 'cloud') {
+        const r = w * 0.28;
+        ctx.arc(cx - w * 0.21, cy, r * 0.92, Math.PI * 0.5, Math.PI * 1.5);
+        ctx.arc(cx, cy - w * 0.1, r * 1.05, Math.PI, 0);
+        ctx.arc(cx + w * 0.21, cy, r * 0.92, -Math.PI * 0.5, Math.PI * 0.5);
+        ctx.arc(cx, cy + w * 0.1, r * 1.05, 0, Math.PI);
+        ctx.closePath();
+      } else {
+        ctx.roundRect(m, m, w, w, Math.max(12, 28 - pad * 0.6));
+      }
+    };
+
     ctx.fillStyle = sketch.baseColor;
-    ctx.beginPath();
-    ctx.roundRect(4, 4, size - 8, size - 8, 28);
+    traceBasePath(4);
     ctx.fill();
 
-    // Subtle inner guide ring
+    // Subtle inner guide ring matching active base shape
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-    ctx.roundRect(14, 14, size - 28, size - 28, 20);
+    traceBasePath(14);
     ctx.stroke();
     ctx.restore();
 
@@ -358,7 +397,13 @@ export const SketchPadCanvas: React.FC<{ tool: SketchDrawTool }> = ({ tool }) =>
 
       <div className="relative w-full">
         {sketch.hasKeychainLoop && (
-          <div className="pointer-events-none relative z-10 -mb-3 flex justify-center">
+          <div
+            className={
+              sketch.loopPosition === 'left'
+                ? 'pointer-events-none absolute -left-3.5 top-1/2 z-10 -translate-y-1/2'
+                : 'pointer-events-none relative z-10 -mb-3 flex justify-center'
+            }
+          >
             <div
               className="h-7 w-7 rounded-full border-[5px] bg-[#E8F3FF]"
               style={{ borderColor: sketch.baseColor }}

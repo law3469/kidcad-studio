@@ -484,32 +484,32 @@ export function buildPalColoredParts(config: PalConfig): PalColoredPart[] {
   const out: PalColoredPart[] = [];
 
   if (config.layout === 'flat') {
-    // Support-free print bed layout: body+limbs, head+face, hat, gear laid out side-by-side at Y = 0
+    // Support-free print bed layout: clear spacing between body, limbs, head+face, hat, and gear on Y = 0
     const bFlat = bodyGeo.clone();
     bFlat.rotateX(-Math.PI / 2);
     seatOnY0(bFlat);
-    bFlat.translate(-22, 0, 0);
+    bFlat.translate(-24, 0, -6);
     out.push({ geometry: bFlat, color: config.colors.body.toUpperCase(), slot: 'body' });
 
     const lFlat = mergeList([legs.clone(), arms.clone()]);
     if (lFlat) {
       lFlat.rotateX(-Math.PI / 2);
       seatOnY0(lFlat);
-      lFlat.translate(-22, 0, 22);
+      lFlat.translate(-24, 0, 22);
       out.push({ geometry: lFlat, color: config.colors.limbs.toUpperCase(), slot: 'limbs' });
     }
 
     const hFlat = headGeo.clone();
     hFlat.rotateX(-Math.PI / 2);
     seatOnY0(hFlat);
-    hFlat.translate(6, 0, 0);
+    hFlat.translate(4, 0, -6);
     out.push({ geometry: hFlat, color: config.colors.head.toUpperCase(), slot: 'head' });
 
     if (faceGeo) {
       const fFlat = faceGeo.clone();
       fFlat.rotateX(-Math.PI / 2);
       // hFlat spans Y=[0..dims.headD] after seatOnY0; faceGeo was at +headD/2-0.1 in Z -> becomes +Y after rotateX(-PI/2)
-      fFlat.translate(6, dims.headD / 2, 0);
+      fFlat.translate(4, dims.headD / 2, -6);
       out.push({ geometry: fFlat, color: config.colors.face.toUpperCase(), slot: 'face' });
     }
 

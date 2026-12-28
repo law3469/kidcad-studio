@@ -182,7 +182,7 @@ export const VoxelModePanel: React.FC<{ onSubTabChange?: () => void }> = ({
       </div>
 
       {/* Extra Details (visible on desktop or when mobile sheet is expanded!) */}
-      <div className="nice-scroll flex flex-1 flex-col gap-3 overflow-y-auto p-3">
+      <div className="flex flex-1 flex-col gap-2.5 p-3">
         {voxelSubTab === 'blocks' ? (
           <div className="flex flex-col gap-2 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3">
             <div className="flex items-center justify-between gap-2">
