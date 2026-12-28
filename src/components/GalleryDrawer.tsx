@@ -11,6 +11,7 @@ export const GalleryDrawer: React.FC = () => {
   const saveToGallery = useKidCadStore((s) => s.saveToGallery);
   const loadFromGallery = useKidCadStore((s) => s.loadFromGallery);
   const deleteFromGallery = useKidCadStore((s) => s.deleteFromGallery);
+  const cloudSyncState = useKidCadStore((s) => s.cloudSyncState);
 
   const [title, setTitle] = useState('');
 
@@ -33,7 +34,11 @@ export const GalleryDrawer: React.FC = () => {
             </div>
             <div>
               <h2 className="font-display text-xl font-bold text-slate-900">My Creations</h2>
-              <p className="text-xs font-bold text-slate-500">Saved safely in your browser</p>
+              <p className="text-xs font-bold text-slate-500">
+                {cloudSyncState === 'cloud'
+                  ? 'Synced with Cloudflare D1'
+                  : 'Saved safely in your browser'}
+              </p>
             </div>
           </div>
           <button

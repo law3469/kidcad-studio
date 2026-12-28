@@ -133,7 +133,7 @@ export function PagedCardShell<T extends string>({
       )}
 
       {/* Single Page Content Body */}
-      <div className="flex flex-1 flex-col gap-2.5 p-2.5 sm:p-3">
+      <div className="flex flex-1 flex-col gap-2 p-2.5 sm:gap-2.5 sm:p-3">
         {children}
 
         {onRemixCad && (

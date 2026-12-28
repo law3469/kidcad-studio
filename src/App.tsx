@@ -120,7 +120,7 @@ export const App: React.FC = () => {
               </section>
 
               {/* Unified Paged Card Editor Dock — identical handle-free shell across all 6 studios! */}
-              <div className="z-20 flex h-[248px] shrink-0 flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200/80 bg-white/98 shadow-[0_-10px_28px_rgba(15,23,42,0.1)]">
+              <div className="z-20 flex h-[282px] shrink-0 flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200/80 bg-white/98 shadow-[0_-10px_28px_rgba(15,23,42,0.1)]">
                 <div className="min-h-0 flex-1 overflow-hidden">
                   {mode === 'sketch' && (
                     <SketchModePanel

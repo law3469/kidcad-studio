@@ -144,7 +144,7 @@ export const ExportModal: React.FC = () => {
           <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-slate-200">
             <Box className="mx-auto mb-1 h-4 w-4 text-sky-600" />
             <div className="text-[10px] font-extrabold uppercase text-slate-400">Size (mm)</div>
-            <div className="font-display text-sm font-bold text-slate-800">
+            <div className="font-display text-[11.5px] font-bold tabular-nums text-slate-800 sm:text-sm">
               {stats.widthMm}×{stats.depthMm}×{stats.heightMm}
             </div>
           </div>
