@@ -146,9 +146,22 @@ export interface CsgGroupObject extends BaseSceneObject {
 export type BeadShape = 'round' | 'cube' | 'heart' | 'star' | 'hex';
 export type BeadFaceStyle = 'raised' | 'carved' | 'stamp';
 export type BeadPattern = 'solid' | 'alternating' | 'rainbow';
+export type BeadFontStyle = 'rounded' | 'bubble' | 'block' | 'bold' | 'pixel';
+export type BeadHoleMode = 'pendant' | 'bracelet';
+export type BeadItemKind = 'letter' | 'stamp' | 'blank';
+
+export interface BeadItem {
+  id: string;
+  kind: BeadItemKind;
+  char?: string;
+  stamp?: StampType;
+  shape?: BeadShape;
+  color?: string;
+  accentColor?: string;
+}
 
 export interface BeadConfig {
-  word: string; // 1–8 chars
+  word: string; // 1–8 chars (quick word fill)
   shape: BeadShape;
   faceStyle: BeadFaceStyle;
   stamp: StampType;
@@ -159,6 +172,13 @@ export interface BeadConfig {
   primaryColor: string;
   secondaryColor: string;
   accentColor: string;
+  // v2 upgrades (optional for backward compatibility with saved designs)
+  items?: BeadItem[];
+  fontStyle?: BeadFontStyle;
+  artScale?: number; // 0.5–1.3
+  reliefMm?: number; // 0.6–3.0 mm
+  holeMode?: BeadHoleMode; // 'pendant' (top) | 'bracelet' (side-to-side pass-through)
+  spacingMm?: number; // 2–10 mm bed gap
 }
 
 export interface BeadObject extends BaseSceneObject {

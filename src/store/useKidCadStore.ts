@@ -110,6 +110,12 @@ export function getUsedColorsFromObjects(objects: SceneObject[]): string[] {
       if (item.bead.faceStyle !== 'carved') {
         set.add(item.bead.accentColor.toUpperCase());
       }
+      if (item.bead.items) {
+        item.bead.items.forEach((b) => {
+          if (b.color) set.add(b.color.toUpperCase());
+          if (b.accentColor) set.add(b.accentColor.toUpperCase());
+        });
+      }
     } else if (item.kind === 'pal') {
       Object.values(item.pal.colors).forEach((hex) => {
         if (hex) set.add(hex.toUpperCase());

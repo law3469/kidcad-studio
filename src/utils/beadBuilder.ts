@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ADDITION, Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
-import { BeadConfig, BeadShape } from '../types/scene';
+import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
+import { BeadConfig, BeadItem, BeadShape } from '../types/scene';
 import {
   ColoredGeometryPart,
   createBlockTextGeometry,
@@ -9,6 +9,7 @@ import {
   normalizeGeometry,
   safeMerge,
 } from './geometryBuilder';
+import { buildVectorGlyphGeometry } from './vectorText';
 
 const RAINBOW_HEXES = [
   '#E63946',
@@ -60,7 +61,8 @@ function createBeadOutlineShape(shape: BeadShape, radius: number): THREE.Shape {
   }
 }
 
-function pickBeadColor(bead: BeadConfig, idx: number): string {
+function pickBeadColor(bead: BeadConfig, idx: number, override?: string): string {
+  if (override) return override;
   if (bead.pattern === 'rainbow') {
     return RAINBOW_HEXES[idx % RAINBOW_HEXES.length];
   }
@@ -79,27 +81,56 @@ function ensureUv(geo: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /**
+ * Resolves the active list of beads — either the custom multi-bead items[] tray
+ * or derived from quick word fill for backward compatibility.
+ */
+export function resolveBeadItems(bead: BeadConfig): BeadItem[] {
+  if (bead.items && bead.items.length > 0) {
+    return bead.items;
+  }
+  const chars = (
+    bead.faceStyle === 'stamp'
+      ? bead.word.trim()
+        ? bead.word.trim().slice(0, 6)
+        : '1'
+      : (bead.word.trim() || 'A').toUpperCase()
+  )
+    .slice(0, 12)
+    .split('');
+  return chars.map((ch, i) => ({
+    id: `auto_${i}`,
+    kind: bead.faceStyle === 'stamp' ? 'stamp' : 'letter',
+    char: ch,
+    stamp: bead.stamp,
+  }));
+}
+
+/**
  * Generates flat-bottom, zero-support parametric printable bead set arranged neatly on Y = 0.
- * Each bead includes a real cord through-hole plus either:
- * - Raised embossed letter (+1.8mm, ideal for 2-color layer pause swaps!)
- * - Real CSG-carved recessed letter (-1.6mm cutout, crisp even in 1 filament color!)
- * - Raised embossed stamp icon (Star, Heart, Crown, Bolt, Paw, Circle, Square)
+ * v2 supports:
+ * - Mixed multi-item bead sets (Letters + Stamps + Blank Spacers with per-bead shape & color)
+ * - 5 crisp font styles (rounded, bubble, block, bold, pixel) with zero stair-stepped diagonals
+ * - Resizable artScale (0.5–1.3) & adjustable reliefMm (0.6–3.0mm)
+ * - Cord hole mode: 'pendant' (top vertical) vs 'bracelet' (horizontal side-to-side pass-through!)
+ * - Adjustable bed spacingMm (2–10mm)
  */
 export function buildBeadColoredParts(bead: BeadConfig): ColoredGeometryPart[] {
-  const chars = (bead.faceStyle === 'stamp'
-    ? (bead.word.trim() ? bead.word.trim().slice(0, 6) : '1')
-    : (bead.word.trim() || 'A').toUpperCase()
-  ).slice(0, 8).split('');
-
-  const count = chars.length;
-  const cols = Math.min(4, count);
+  const items = resolveBeadItems(bead);
+  const count = items.length;
+  const cols = Math.min(4, Math.max(1, count));
   const rows = Math.ceil(count / cols);
   const r = bead.beadSize / 2;
-  const gap = bead.beadSize + 4.5;
+  const spacing = Math.max(2, Math.min(12, bead.spacingMm ?? 4.5));
+  const gap = bead.beadSize + spacing;
   const depth = bead.thickness;
-  const holeR = Math.max(1.0, Math.min(r * 0.32, bead.holeDiameter / 2));
-  // Place cord hole cleanly near top edge of bead (toward -Z)
-  const holeOffsetY = bead.shape === 'heart' ? r * 0.44 : r * 0.62;
+  const holeMode = bead.holeMode ?? 'pendant';
+  const fontStyle = bead.fontStyle ?? 'rounded';
+  const artScale = Math.max(0.5, Math.min(1.3, bead.artScale ?? 1.0));
+  const reliefMm = Math.max(0.6, Math.min(3.0, bead.reliefMm ?? 1.8));
+  const holeR = Math.max(
+    1.0,
+    Math.min(holeMode === 'bracelet' ? depth * 0.34 : r * 0.32, bead.holeDiameter / 2)
+  );
 
   const byColor = new Map<string, THREE.BufferGeometry[]>();
   const push = (color: string, geo: THREE.BufferGeometry) => {
@@ -113,20 +144,25 @@ export function buildBeadColoredParts(bead: BeadConfig): ColoredGeometryPart[] {
   evaluator.useGroups = false;
 
   for (let i = 0; i < count; i++) {
-    const ch = chars[i];
+    const item = items[i];
     const col = i % cols;
     const row = Math.floor(i / cols);
     const inRow = row === rows - 1 ? count - row * cols : cols;
     const cx = (col - (inRow - 1) / 2) * gap;
     const cz = (row - (rows - 1) / 2) * gap;
 
-    const beadColor = pickBeadColor(bead, i);
+    const beadShape = item.shape ?? bead.shape;
+    const beadColor = pickBeadColor(bead, i, item.color);
+    const accentColor = item.accentColor ?? bead.accentColor;
 
-    // Base bead plate with real cord through-hole
-    const shape = createBeadOutlineShape(bead.shape, r);
-    const holePath = new THREE.Path();
-    holePath.absarc(0, holeOffsetY, holeR, 0, Math.PI * 2, true);
-    shape.holes.push(holePath);
+    // Base bead plate
+    const shape = createBeadOutlineShape(beadShape, r);
+    const holeOffsetY = beadShape === 'heart' ? r * 0.44 : r * 0.62;
+    if (holeMode === 'pendant') {
+      const holePath = new THREE.Path();
+      holePath.absarc(0, holeOffsetY, holeR, 0, Math.PI * 2, true);
+      shape.holes.push(holePath);
+    }
 
     let bodyGeo = normalizeGeometry(
       new THREE.ExtrudeGeometry(shape, {
@@ -136,25 +172,66 @@ export function buildBeadColoredParts(bead: BeadConfig): ColoredGeometryPart[] {
     );
     bodyGeo.rotateX(-Math.PI / 2);
 
-    // Face art position (centered cleanly below the cord hole)
-    const artZ = bead.shape === 'heart' ? r * 0.24 : r * 0.18;
-    const shapeArtFactor =
-      bead.shape === 'heart'
-        ? 0.34
-        : bead.shape === 'star'
-        ? 0.32
-        : bead.shape === 'cube'
-        ? 0.44
-        : 0.38;
-    const artWidth = bead.beadSize * shapeArtFactor;
-    const stampRadius =
-      bead.shape === 'heart' ? r * 0.28 : bead.shape === 'star' ? r * 0.26 : r * 0.34;
+    // Side-to-side horizontal pass-through hole for real friendship bracelets!
+    if (holeMode === 'bracelet') {
+      try {
+        const cyl = new THREE.CylinderGeometry(holeR, holeR, bead.beadSize * 1.5, 16);
+        cyl.rotateZ(Math.PI / 2);
+        cyl.translate(0, depth / 2, 0);
+        const bodyBrush = new Brush(ensureUv(bodyGeo));
+        bodyBrush.updateMatrixWorld(true);
+        const holeBrush = new Brush(ensureUv(cyl));
+        holeBrush.updateMatrixWorld(true);
+        const drilled = evaluator.evaluate(bodyBrush, holeBrush, SUBTRACTION);
+        bodyGeo.dispose();
+        cyl.dispose();
+        bodyGeo = normalizeGeometry(drilled.geometry);
+      } catch {
+        // leave bead solid if CSG fails
+      }
+    }
 
-    if (bead.faceStyle === 'carved') {
+    // Center face art directly on the bead when hole is side-to-side, or slightly lower for pendant hole
+    const artZ = holeMode === 'bracelet' ? 0 : beadShape === 'heart' ? r * 0.24 : r * 0.18;
+    const baseArtFactor =
+      beadShape === 'heart'
+        ? 0.36
+        : beadShape === 'star'
+        ? 0.34
+        : beadShape === 'cube'
+        ? 0.48
+        : 0.42;
+    const artSize = bead.beadSize * baseArtFactor * artScale;
+    const stampRadius =
+      (beadShape === 'heart' ? r * 0.3 : beadShape === 'star' ? r * 0.28 : r * 0.36) * artScale;
+
+    if (item.kind === 'blank') {
+      bodyGeo.translate(cx, 0, cz);
+      push(beadColor, bodyGeo);
+      continue;
+    }
+
+    const buildGlyph = (ch: string, hDepth: number) =>
+      fontStyle === 'pixel'
+        ? createBlockTextGeometry(ch, artSize, hDepth)
+        : buildVectorGlyphGeometry(ch, artSize, hDepth, fontStyle);
+
+    if (item.kind === 'stamp') {
+      bodyGeo.translate(cx, 0, cz);
+      push(beadColor, bodyGeo);
+      const stampShapes = createStampShapes(item.stamp ?? bead.stamp, stampRadius);
+      for (const sh of stampShapes) {
+        const stGeo = new THREE.ExtrudeGeometry(sh, { depth: reliefMm, bevelEnabled: false });
+        stGeo.rotateX(-Math.PI / 2);
+        stGeo.translate(cx, depth - 0.1, cz + artZ);
+        push(accentColor, stGeo);
+      }
+    } else if (bead.faceStyle === 'carved') {
       // Real CSG recessed letter pocket on top face!
       try {
-        const cutterGeo = createBlockTextGeometry(ch, artWidth, 2.0);
-        cutterGeo.translate(0, depth - 1.5, artZ);
+        const carveDepth = Math.min(depth - 1.5, Math.max(0.6, reliefMm));
+        const cutterGeo = buildGlyph(item.char ?? 'A', carveDepth + 0.6);
+        cutterGeo.translate(0, depth - carveDepth, artZ);
         const bodyBrush = new Brush(ensureUv(bodyGeo));
         bodyBrush.updateMatrixWorld(true);
         const cutBrush = new Brush(ensureUv(cutterGeo));
@@ -168,28 +245,15 @@ export function buildBeadColoredParts(bead: BeadConfig): ColoredGeometryPart[] {
       }
       bodyGeo.translate(cx, 0, cz);
       push(beadColor, bodyGeo);
-    } else if (bead.faceStyle === 'stamp') {
-      bodyGeo.translate(cx, 0, cz);
-      push(beadColor, bodyGeo);
-      const stampShapes = createStampShapes(bead.stamp, stampRadius);
-      for (const sh of stampShapes) {
-        const stGeo = new THREE.ExtrudeGeometry(sh, { depth: 1.8, bevelEnabled: false });
-        stGeo.rotateX(-Math.PI / 2);
-        stGeo.translate(cx, depth - 0.1, cz + artZ);
-        push(bead.accentColor, stGeo);
-      }
     } else {
-      // Raised embossed letter (+1.8mm) — ideal for 2-color layer pause swaps!
+      // Raised embossed letter (+reliefMm) — crisp smooth vector font!
       bodyGeo.translate(cx, 0, cz);
       push(beadColor, bodyGeo);
-      const letterGeo = createBlockTextGeometry(ch, artWidth, 1.8);
+      const letterGeo = buildGlyph(item.char ?? 'A', reliefMm);
       letterGeo.translate(cx, depth - 0.1, cz + artZ);
-      push(bead.accentColor, letterGeo);
+      push(accentColor, letterGeo);
     }
   }
-
-  // Silence unused ADDITION import warning by referencing CSG cleanly only if needed
-  void ADDITION;
 
   const parts: ColoredGeometryPart[] = [];
   for (const [color, geos] of byColor.entries()) {
