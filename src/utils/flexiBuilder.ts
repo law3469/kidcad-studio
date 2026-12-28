@@ -334,11 +334,12 @@ export function buildFlexiSegments(
   for (let i = 0; i < totalLinks; i++) {
     const isHead = !testPairOnly && i === 0;
     const isTail = !testPairOnly && i === totalLinks - 1;
+    const taperFactor = Math.max(0.7, Math.min(1.2, config.taper ?? 1.0));
     const taper = isHead
       ? 1.0
       : isTail
-      ? 0.72
-      : 1.0 - (i / Math.max(1, totalLinks - 1)) * 0.28;
+      ? Math.max(0.55, 0.72 * taperFactor)
+      : Math.max(0.6, (1.0 - (i / Math.max(1, totalLinks - 1)) * 0.28) * taperFactor);
     const w = 16.8 * taper;
     const h = Math.max(7.6, 10.6 * taper);
 

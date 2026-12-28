@@ -65,6 +65,11 @@ export interface SketchData {
   artHeight: number; // mm (2–8)
   hasKeychainLoop: boolean;
   physicalWidth: number; // mm target width on print bed
+  // v2 upgrades (optional for backward compatibility)
+  baseShape?: 'square' | 'pill' | 'heart' | 'tag' | 'cloud';
+  loopPosition?: 'top' | 'left';
+  loopSizeMm?: number; // 5–9 mm outer radius
+  fontStyle?: BeadFontStyle;
 }
 
 export type ToyKitId = 'gator' | 'snake' | 'bead' | 'car' | 'buddy' | 'rocket';
@@ -228,6 +233,7 @@ export interface PalConfig {
   gearId: PalGearId;
   layout: PalLayoutMode;
   scaleMm: number; // multiplier 0.7–1.4
+  snapGapMm?: number; // 0.2–0.8mm snap-fit peg tolerance
   colors: Record<PalColorSlot, string>;
 }
 
@@ -250,6 +256,7 @@ export interface FlexiConfig {
   addonId: FlexiAddonId;
   links: number; // 3–10 total segments (head + body links + tail)
   clearanceMm: number; // default 0.8mm radial & side
+  taper?: number; // 0.7–1.2 body width/height taper multiplier
   bodyColor: string;
   accentColor: string;
 }

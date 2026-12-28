@@ -269,21 +269,38 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fals
             </div>
           </div>
 
-          {/* Size Scale Slider */}
-          <div className="flex flex-col gap-1 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
-            <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
-              <span>Character Size</span>
-              <span className="text-sky-700">{Math.round(pal.scaleMm * 100)}%</span>
+          {/* Size Scale & Snap-Fit Gap Sliders */}
+          <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+            <div className="flex flex-col gap-1">
+              <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
+                <span>Size</span>
+                <span className="text-sky-700">{Math.round(pal.scaleMm * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0.7}
+                max={1.4}
+                step={0.05}
+                value={pal.scaleMm}
+                onChange={(e) => updatePalConfig({ scaleMm: Number(e.target.value) }, true)}
+                className="kid-slider w-full"
+              />
             </div>
-            <input
-              type="range"
-              min={0.7}
-              max={1.4}
-              step={0.05}
-              value={pal.scaleMm}
-              onChange={(e) => updatePalConfig({ scaleMm: Number(e.target.value) }, true)}
-              className="kid-slider w-full"
-            />
+            <div className="flex flex-col gap-1">
+              <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
+                <span>Snap Gap</span>
+                <span className="text-emerald-700">{(pal.snapGapMm ?? 0.4).toFixed(1)}mm</span>
+              </div>
+              <input
+                type="range"
+                min={0.2}
+                max={0.8}
+                step={0.1}
+                value={pal.snapGapMm ?? 0.4}
+                onChange={(e) => updatePalConfig({ snapGapMm: Number(e.target.value) }, true)}
+                className="kid-slider w-full"
+              />
+            </div>
           </div>
 
           <button

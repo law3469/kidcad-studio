@@ -552,6 +552,63 @@ export const SketchModePanel: React.FC<SketchModePanelProps> = ({
         </button>
       </div>
 
+      {/* Base Shape Presets & Loop Position */}
+      <div className="flex shrink-0 flex-col gap-1.5 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+        <div className="flex items-center justify-between text-[10px] font-extrabold uppercase text-slate-500">
+          <span>Base Shape</span>
+          {sketch.hasKeychainLoop && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => updateSketch({ loopPosition: 'top' })}
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                  (sketch.loopPosition ?? 'top') === 'top'
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-white text-slate-600'
+                }`}
+              >
+                Loop Top
+              </button>
+              <button
+                type="button"
+                onClick={() => updateSketch({ loopPosition: 'left' })}
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                  sketch.loopPosition === 'left'
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-white text-slate-600'
+                }`}
+              >
+                Loop Left
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="grid grid-cols-5 gap-1">
+          {(
+            [
+              { id: 'square', label: 'Sq' },
+              { id: 'pill', label: 'Pill' },
+              { id: 'heart', label: 'Heart' },
+              { id: 'tag', label: 'Tag' },
+              { id: 'cloud', label: 'Cloud' },
+            ] as const
+          ).map((sh) => (
+            <button
+              key={sh.id}
+              type="button"
+              onClick={() => updateSketch({ baseShape: sh.id })}
+              className={`h-8 rounded-lg text-[10px] font-extrabold transition ${
+                (sketch.baseShape ?? 'square') === sh.id
+                  ? 'bg-[#2B7DE9] text-white shadow-sm'
+                  : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              {sh.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Name / Text Input */}
       <div className="flex shrink-0 flex-col gap-1">
         <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-slate-500">

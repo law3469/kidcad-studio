@@ -243,7 +243,25 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fa
             </button>
           </div>
 
-          {/* Hinge Clearance Readout & Slider */}
+          {/* 45° Diagonal Fit for Long Creatures on Toybox Luna */}
+          <button
+            type="button"
+            onClick={() => {
+              const st = useKidCadStore.getState();
+              const obj = st.objects.find((o) => o.kind === 'flexi');
+              if (!obj) return;
+              const isDiag = Math.abs(obj.rotation[1] - Math.PI / 4) < 0.08;
+              st.updateObject(obj.id, {
+                rotation: [0, isDiag ? 0 : Math.PI / 4, 0],
+              });
+              showToast(isDiag ? 'Straightened to 0°' : 'Rotated 45° to fit diagonally!');
+            }}
+            className="toy-btn flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-50 text-xs font-extrabold text-indigo-800 ring-1 ring-indigo-200 hover:bg-indigo-100"
+          >
+            ↻ Toggle 45° Diagonal Fit (Fits Longer Links!)
+          </button>
+
+          {/* Hinge Clearance & Body Taper Sliders */}
           <div className="flex flex-col gap-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
             <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-700">
               <span>Hinge Gap (Print-in-Place)</span>
@@ -260,6 +278,21 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fa
               onChange={(e) =>
                 updateFlexiConfig({ clearanceMm: Number(e.target.value) }, true)
               }
+              className="kid-slider w-full"
+            />
+            <div className="flex items-center justify-between pt-1 text-[11px] font-extrabold text-slate-700">
+              <span>Body Taper</span>
+              <span className="text-[10px] font-black text-sky-700">
+                {Math.round((flexi.taper ?? 1.0) * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.7}
+              max={1.2}
+              step={0.05}
+              value={flexi.taper ?? 1.0}
+              onChange={(e) => updateFlexiConfig({ taper: Number(e.target.value) }, true)}
               className="kid-slider w-full"
             />
             <p className="text-[10px] font-bold text-slate-500">

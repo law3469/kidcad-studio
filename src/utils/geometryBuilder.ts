@@ -787,20 +787,54 @@ export function buildSketchColoredParts(sketch: SketchData): ColoredGeometryPart
     byColor.set(key, list);
   };
 
-  // Rounded base plate resting on Y = 0
+  // Base plate resting on Y = 0 (5 shapes!)
   const hw = baseW / 2;
   const hd = baseD / 2;
-  const r = Math.min(8, baseW * 0.16);
-  const plateShape = new THREE.Shape();
-  plateShape.moveTo(-hw + r, -hd);
-  plateShape.lineTo(hw - r, -hd);
-  plateShape.quadraticCurveTo(hw, -hd, hw, -hd + r);
-  plateShape.lineTo(hw, hd - r);
-  plateShape.quadraticCurveTo(hw, hd, hw - r, hd);
-  plateShape.lineTo(-hw + r, hd);
-  plateShape.quadraticCurveTo(-hw, hd, -hw, hd - r);
-  plateShape.lineTo(-hw, -hd + r);
-  plateShape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+  const baseShapeKind = sketch.baseShape ?? 'square';
+  let plateShape: THREE.Shape;
+  if (baseShapeKind === 'heart') {
+    plateShape = createStampShapes('heart', hw * 1.02)[0];
+  } else if (baseShapeKind === 'pill') {
+    const phd = hd * 0.62;
+    const pr = phd;
+    plateShape = new THREE.Shape();
+    plateShape.moveTo(-hw + pr, -phd);
+    plateShape.lineTo(hw - pr, -phd);
+    plateShape.absarc(hw - pr, 0, pr, -Math.PI / 2, Math.PI / 2, false);
+    plateShape.lineTo(-hw + pr, phd);
+    plateShape.absarc(-hw + pr, 0, pr, Math.PI / 2, Math.PI * 1.5, false);
+  } else if (baseShapeKind === 'tag') {
+    const chamfer = Math.min(10, hw * 0.36);
+    plateShape = new THREE.Shape();
+    plateShape.moveTo(-hw + chamfer, -hd);
+    plateShape.lineTo(hw - chamfer, -hd);
+    plateShape.lineTo(hw, -hd + chamfer);
+    plateShape.lineTo(hw, hd - chamfer);
+    plateShape.lineTo(hw - chamfer, hd);
+    plateShape.lineTo(-hw + chamfer, hd);
+    plateShape.lineTo(-hw, hd - chamfer);
+    plateShape.lineTo(-hw, -hd + chamfer);
+    plateShape.closePath();
+  } else if (baseShapeKind === 'cloud') {
+    plateShape = new THREE.Shape();
+    plateShape.absarc(-hw * 0.42, 0, hd * 0.56, Math.PI * 0.5, Math.PI * 1.5, false);
+    plateShape.absarc(0, -hd * 0.2, hd * 0.68, Math.PI, 0, false);
+    plateShape.absarc(hw * 0.42, 0, hd * 0.56, -Math.PI * 0.5, Math.PI * 0.5, false);
+    plateShape.absarc(0, hd * 0.2, hd * 0.68, 0, Math.PI, false);
+    plateShape.closePath();
+  } else {
+    const r = Math.min(8, baseW * 0.16);
+    plateShape = new THREE.Shape();
+    plateShape.moveTo(-hw + r, -hd);
+    plateShape.lineTo(hw - r, -hd);
+    plateShape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+    plateShape.lineTo(hw, hd - r);
+    plateShape.quadraticCurveTo(hw, hd, hw - r, hd);
+    plateShape.lineTo(-hw + r, hd);
+    plateShape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+    plateShape.lineTo(-hw, -hd + r);
+    plateShape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+  }
 
   const plateGeo = new THREE.ExtrudeGeometry(plateShape, {
     depth: baseH,
@@ -809,10 +843,10 @@ export function buildSketchColoredParts(sketch: SketchData): ColoredGeometryPart
   plateGeo.rotateX(-Math.PI / 2);
   pushPart(sketch.baseColor, plateGeo);
 
-  // Optional Keychain Loop at top edge (-Z)
+  // Optional Keychain Loop at top edge (-Z) or left edge (-X)
   if (sketch.hasKeychainLoop) {
-    const outerR = 6.5;
-    const innerR = 3.2;
+    const outerR = Math.max(5, Math.min(9, sketch.loopSizeMm ?? 6.5));
+    const innerR = outerR * 0.49;
     const ringShape = new THREE.Shape();
     ringShape.absarc(0, 0, outerR, 0, Math.PI * 2, false);
     const holePath = new THREE.Path();
@@ -823,7 +857,11 @@ export function buildSketchColoredParts(sketch: SketchData): ColoredGeometryPart
       bevelEnabled: false,
     });
     ringGeo.rotateX(-Math.PI / 2);
-    ringGeo.translate(0, 0, -hd - outerR * 0.45);
+    if ((sketch.loopPosition ?? 'top') === 'left') {
+      ringGeo.translate(-hw - outerR * 0.45, 0, 0);
+    } else {
+      ringGeo.translate(0, 0, -hd - outerR * 0.45);
+    }
     pushPart(sketch.baseColor, ringGeo);
   }
 
