@@ -48,7 +48,7 @@ export const App: React.FC = () => {
   }, [mode, objects, activeProjectTitle, autoSaveActiveProject]);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#FFF9F0]">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#FFF9F0]">
       <TopBar />
 
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
@@ -173,10 +173,10 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Fixed Bottom Navigation Bar (54px) */}
+              {/* Fixed Bottom Navigation Bar (54px + safe-area inset) */}
               <nav
                 aria-label="Mobile creator modes"
-                className="grid h-[54px] shrink-0 grid-cols-5 gap-0.5 border-t border-slate-200 bg-white px-1.5 py-1"
+                className="grid min-h-[54px] shrink-0 grid-cols-5 gap-0.5 border-t border-slate-200 bg-white px-1.5 pb-[max(4px,env(safe-area-inset-bottom))] pt-1"
               >
                 {[
                   { id: 'bead' as const, label: 'Beads', icon: CircleDot },

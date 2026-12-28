@@ -1,0 +1,10 @@
+{
+  "name": "KidCAD Studio",
+  "short_name": "KidCAD",
+  "description": "Playful 3D toy, bead, keychain & flexi creature designer for kids",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF9F0",
+  "theme_color": "#2B7DE9",
+  "orientation": "any"
+}
