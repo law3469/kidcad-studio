@@ -140,8 +140,8 @@ export function buildVectorGlyphGeometry(
   const bars: THREE.BufferGeometry[] = segs.map(([x1, y1, x2, y2]) => {
     const sx = size * (fontStyle === 'bubble' ? 1.04 : 0.94);
     const sy = size * (fontStyle === 'bold' ? 1.08 : 1.0);
-    // Flip Y so glyph top points toward -Z (facing viewer from front camera!)
-    return makeCapsuleBar(x1 * sx, -y1 * sy, x2 * sx, -y2 * sy, thickness, depth, rounded);
+    // rotateX(-PI/2) maps +Y -> -Z (top/back) and -Y -> +Z (bottom/front), so keep +Y upright!
+    return makeCapsuleBar(x1 * sx, y1 * sy, x2 * sx, y2 * sy, thickness, depth, rounded);
   });
 
   if (bars.length === 1) return bars[0];

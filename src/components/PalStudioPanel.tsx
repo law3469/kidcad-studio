@@ -151,9 +151,9 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fals
         )}
       </div>
 
-      {/* Desktop / Expanded Controls */}
+      {/* Desktop / Expanded Controls — zero inner scroll */}
       {!compact && (
-        <div className="nice-scroll flex flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+        <div className="flex flex-1 flex-col gap-2.5 p-3">
           {/* Randomize & Quick Presets */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">

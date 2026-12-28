@@ -214,9 +214,9 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = ({ compact = fa
         )}
       </div>
 
-      {/* Desktop / Expanded Controls */}
+      {/* Desktop / Expanded Controls — zero inner scroll */}
       {!compact && (
-        <div className="nice-scroll flex flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+        <div className="flex flex-1 flex-col gap-2.5 p-3">
           {/* Wiggle Preview + Test Print CTA */}
           <div className="grid grid-cols-2 gap-2">
             <button
