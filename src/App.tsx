@@ -120,29 +120,35 @@ export const App: React.FC = () => {
                 )}
               </section>
 
-              {/* Zero-Scroll Bottom Dock + Expandable More Tools Sheet */}
+              {/* Mobile Bottom Dock — Paged Card Editor (fixed height, no handle) for Beads; expandable sheet for others */}
               <div
                 className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200/80 bg-white/98 shadow-[0_-10px_28px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
-                  mobileSheetExpanded ? 'h-[320px]' : 'h-[152px]'
+                  mode === 'bead'
+                    ? 'h-[248px]'
+                    : mobileSheetExpanded
+                    ? 'h-[320px]'
+                    : 'h-[152px]'
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setMobileSheetExpanded((v) => !v)}
-                  className="flex h-8 w-full shrink-0 items-center justify-center gap-1.5 border-b border-slate-100 bg-slate-50/70 text-[11px] font-extrabold text-slate-600"
-                >
-                  <span className="h-1 w-9 rounded-full bg-slate-300" />
-                  <span className="ml-1">
-                    {mobileSheetExpanded ? 'Less' : 'More Tools'}
-                  </span>
-                  {mobileSheetExpanded ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  )}
-                </button>
+                {mode !== 'bead' && (
+                  <button
+                    type="button"
+                    onClick={() => setMobileSheetExpanded((v) => !v)}
+                    className="flex h-8 w-full shrink-0 items-center justify-center gap-1.5 border-b border-slate-100 bg-slate-50/70 text-[11px] font-extrabold text-slate-600"
+                  >
+                    <span className="h-1 w-9 rounded-full bg-slate-300" />
+                    <span className="ml-1">
+                      {mobileSheetExpanded ? 'Less' : 'More Tools'}
+                    </span>
+                    {mobileSheetExpanded ? (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                )}
 
-                <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className={mode === 'bead' ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-0 flex-1 overflow-y-auto'}>
                   {mode === 'sketch' && (
                     <SketchModePanel
                       tool={sketchTool}
@@ -151,7 +157,7 @@ export const App: React.FC = () => {
                       onToolSelect={() => setMobileSketchView('2d')}
                     />
                   )}
-                  {mode === 'bead' && <BeadStudioPanel compact={!mobileSheetExpanded} />}
+                  {mode === 'bead' && <BeadStudioPanel />}
                   {mode === 'pal' && <PalStudioPanel compact={!mobileSheetExpanded} />}
                   {mode === 'flexi' && <FlexiStudioPanel compact={!mobileSheetExpanded} />}
                   {mode === 'voxel' && (
