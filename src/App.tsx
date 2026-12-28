@@ -120,17 +120,17 @@ export const App: React.FC = () => {
                 )}
               </section>
 
-              {/* Mobile Bottom Dock — Paged Card Editor (fixed height, no handle) for Beads; expandable sheet for others */}
+              {/* Mobile Bottom Dock — Unified Paged Card Editor (fixed height, no handle) for Beads/Pal/Flexi */}
               <div
                 className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200/80 bg-white/98 shadow-[0_-10px_28px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
-                  mode === 'bead'
+                  mode === 'bead' || mode === 'pal' || mode === 'flexi'
                     ? 'h-[248px]'
                     : mobileSheetExpanded
                     ? 'h-[320px]'
                     : 'h-[152px]'
                 }`}
               >
-                {mode !== 'bead' && (
+                {mode !== 'bead' && mode !== 'pal' && mode !== 'flexi' && (
                   <button
                     type="button"
                     onClick={() => setMobileSheetExpanded((v) => !v)}
@@ -148,7 +148,13 @@ export const App: React.FC = () => {
                   </button>
                 )}
 
-                <div className={mode === 'bead' ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-0 flex-1 overflow-y-auto'}>
+                <div
+                  className={
+                    mode === 'bead' || mode === 'pal' || mode === 'flexi'
+                      ? 'min-h-0 flex-1 overflow-hidden'
+                      : 'min-h-0 flex-1 overflow-y-auto'
+                  }
+                >
                   {mode === 'sketch' && (
                     <SketchModePanel
                       tool={sketchTool}
@@ -158,8 +164,8 @@ export const App: React.FC = () => {
                     />
                   )}
                   {mode === 'bead' && <BeadStudioPanel />}
-                  {mode === 'pal' && <PalStudioPanel compact={!mobileSheetExpanded} />}
-                  {mode === 'flexi' && <FlexiStudioPanel compact={!mobileSheetExpanded} />}
+                  {mode === 'pal' && <PalStudioPanel />}
+                  {mode === 'flexi' && <FlexiStudioPanel />}
                   {mode === 'voxel' && (
                     <VoxelModePanel
                       onSubTabChange={() => setMobileSheetExpanded(true)}
