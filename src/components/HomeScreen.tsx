@@ -9,7 +9,6 @@ import {
   Upload,
 } from 'lucide-react';
 import { useKidCadStore } from '../store/useKidCadStore';
-import { TOY_KITS } from '../utils/toyKits';
 import { BED_PRESETS } from '../utils/constants';
 
 function timeAgo(ts: number): string {
@@ -27,6 +26,7 @@ export const HomeScreen: React.FC = () => {
   const cloudSyncState = useKidCadStore((s) => s.cloudSyncState);
   const startNewDesign = useKidCadStore((s) => s.startNewDesign);
   const openStarterKit = useKidCadStore((s) => s.openStarterKit);
+  const setMode = useKidCadStore((s) => s.setMode);
   const loadFromGallery = useKidCadStore((s) => s.loadFromGallery);
   const duplicateGalleryItem = useKidCadStore((s) => s.duplicateGalleryItem);
   const deleteFromGallery = useKidCadStore((s) => s.deleteFromGallery);
@@ -191,17 +191,17 @@ export const HomeScreen: React.FC = () => {
           )}
         </section>
 
-        {/* Featured Zero-Scroll v3 Creator Studios */}
-        <section className="flex flex-col gap-3">
+        {/* Consolidated Start Creating Grid (Zero Duplicates) */}
+        <section className="flex flex-col gap-3 pb-4">
           <div>
             <h2 className="font-display text-xl font-bold text-slate-900">
-              Pick a Studio
+              Start Creating
             </h2>
             <p className="text-xs font-bold text-slate-500">
-              Zero-scroll mobile-friendly builders — remix anything inside Free CAD Lab!
+              Pick a builder — every creation can be remixed inside Free CAD Lab!
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <button
               type="button"
               onClick={() => openStarterKit('bead')}
@@ -210,7 +210,7 @@ export const HomeScreen: React.FC = () => {
               <span className="text-3xl">📿</span>
               <span className="font-display text-base font-bold text-slate-900">Bead Maker</span>
               <span className="text-[11px] font-bold text-rose-700">
-                Raised & carved letters, stamps & holes
+                3 lines, raised/carved letters & holes
               </span>
             </button>
             <button
@@ -246,36 +246,30 @@ export const HomeScreen: React.FC = () => {
                 2D draw, stamps & keychain loop
               </span>
             </button>
-          </div>
-        </section>
-
-        {/* Remixable Starter Kits */}
-        <section className="flex flex-col gap-3 pb-4">
-          <div>
-            <h2 className="font-display text-xl font-bold text-slate-900">
-              Start from a Kit & Remix It
-            </h2>
-            <p className="text-xs font-bold text-slate-500">
-              Every starter opens right inside the full CAD Studio — add shapes, hinges, holes &
-              text!
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {TOY_KITS.map((kit) => (
-              <button
-                key={kit.id}
-                type="button"
-                onClick={() => openStarterKit(kit.id)}
-                className="toy-btn flex flex-col items-start gap-1.5 rounded-2xl border-2 border-slate-200 bg-white p-3 text-left shadow-sm hover:-translate-y-0.5 hover:border-[#2A9D8F]"
-              >
-                <span className="text-2xl">{kit.emoji}</span>
-                <span className="font-display text-sm font-bold text-slate-900">{kit.name}</span>
-                <span className="text-[10px] font-bold text-slate-500 line-clamp-1">
-                  {kit.tagline}
-                </span>
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={() => setMode('voxel')}
+              className="toy-btn flex flex-col items-start gap-1.5 rounded-3xl border-2 border-teal-200 bg-gradient-to-br from-teal-50 to-white p-4 text-left shadow-sm hover:-translate-y-0.5 hover:border-[#2A9D8F]"
+            >
+              <span className="text-3xl">🏎️</span>
+              <span className="font-display text-base font-bold text-slate-900">
+                Blocks & Toy Kits
+              </span>
+              <span className="text-[11px] font-bold text-teal-800">
+                Voxel bricks, Zoom Racer & Star Hopper
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('shape')}
+              className="toy-btn flex flex-col items-start gap-1.5 rounded-3xl border-2 border-purple-200 bg-gradient-to-br from-purple-50 to-white p-4 text-left shadow-sm hover:-translate-y-0.5 hover:border-[#7B2CBF]"
+            >
+              <span className="text-3xl">🔷</span>
+              <span className="font-display text-base font-bold text-slate-900">Free CAD Lab</span>
+              <span className="text-[11px] font-bold text-purple-800">
+                Shapes, holes, hinges & CSG merge
+              </span>
+            </button>
           </div>
         </section>
       </div>
