@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, ChevronDown, ChevronUp, CircleDot, PencilRuler, Shapes, Waves } from 'lucide-react';
+import { Bot, CircleDot, PencilRuler, Shapes, Waves } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { HomeScreen } from './components/HomeScreen';
 import { Viewport3D } from './components/Viewport3D';
@@ -31,7 +31,6 @@ export const App: React.FC = () => {
 
   const [sketchTool, setSketchTool] = useState<SketchDrawTool>('star');
   const [mobileSketchView, setMobileSketchView] = useState<'2d' | '3d'>('2d');
-  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
 
   // Sync saved designs from Cloudflare D1 (gracefully falls back to localStorage)
   useEffect(() => {
@@ -120,41 +119,9 @@ export const App: React.FC = () => {
                 )}
               </section>
 
-              {/* Mobile Bottom Dock — Unified Paged Card Editor (fixed height, no handle) for Beads/Pal/Flexi */}
-              <div
-                className={`z-20 flex shrink-0 flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200/80 bg-white/98 shadow-[0_-10px_28px_rgba(15,23,42,0.1)] transition-[height] duration-200 ${
-                  mode === 'bead' || mode === 'pal' || mode === 'flexi'
-                    ? 'h-[248px]'
-                    : mobileSheetExpanded
-                    ? 'h-[320px]'
-                    : 'h-[152px]'
-                }`}
-              >
-                {mode !== 'bead' && mode !== 'pal' && mode !== 'flexi' && (
-                  <button
-                    type="button"
-                    onClick={() => setMobileSheetExpanded((v) => !v)}
-                    className="flex h-8 w-full shrink-0 items-center justify-center gap-1.5 border-b border-slate-100 bg-slate-50/70 text-[11px] font-extrabold text-slate-600"
-                  >
-                    <span className="h-1 w-9 rounded-full bg-slate-300" />
-                    <span className="ml-1">
-                      {mobileSheetExpanded ? 'Less' : 'More Tools'}
-                    </span>
-                    {mobileSheetExpanded ? (
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    ) : (
-                      <ChevronUp className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                )}
-
-                <div
-                  className={
-                    mode === 'bead' || mode === 'pal' || mode === 'flexi'
-                      ? 'min-h-0 flex-1 overflow-hidden'
-                      : 'min-h-0 flex-1 overflow-y-auto'
-                  }
-                >
+              {/* Unified Paged Card Editor Dock — identical handle-free shell across all 6 studios! */}
+              <div className="z-20 flex h-[248px] shrink-0 flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200/80 bg-white/98 shadow-[0_-10px_28px_rgba(15,23,42,0.1)]">
+                <div className="min-h-0 flex-1 overflow-hidden">
                   {mode === 'sketch' && (
                     <SketchModePanel
                       tool={sketchTool}
@@ -166,16 +133,8 @@ export const App: React.FC = () => {
                   {mode === 'bead' && <BeadStudioPanel />}
                   {mode === 'pal' && <PalStudioPanel />}
                   {mode === 'flexi' && <FlexiStudioPanel />}
-                  {mode === 'voxel' && (
-                    <VoxelModePanel
-                      onSubTabChange={() => setMobileSheetExpanded(true)}
-                    />
-                  )}
-                  {mode === 'shape' && (
-                    <ShapeLabPanel
-                      onSubTabChange={() => setMobileSheetExpanded(true)}
-                    />
-                  )}
+                  {mode === 'voxel' && <VoxelModePanel />}
+                  {mode === 'shape' && <ShapeLabPanel />}
                 </div>
               </div>
 
@@ -199,7 +158,6 @@ export const App: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setMode(m.id);
-                        setMobileSheetExpanded(false);
                       }}
                       className={`flex flex-col items-center justify-center rounded-xl text-[10px] font-extrabold transition ${
                         active

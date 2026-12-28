@@ -17,6 +17,7 @@ import {
 import { useKidCadStore, genId } from '../store/useKidCadStore';
 import { StampType } from '../types/scene';
 import { sfx } from '../utils/sound';
+import { EditorPageDef, PagedCardShell, SwatchRow } from './PagedCardShell';
 
 export type SketchDrawTool = 'brush' | 'eraser' | StampType;
 
@@ -484,232 +485,260 @@ export const SketchModePanel: React.FC<SketchModePanelProps> = ({
     updateSketch({ strokes: [], stamps: [], text: '' });
   };
 
+  const [page, setPage] = useState<'draw' | 'shape' | 'text' | 'color'>('draw');
+
+  const pages: EditorPageDef<'draw' | 'shape' | 'text' | 'color'>[] = [
+    { id: 'draw', label: 'Draw' },
+    { id: 'shape', label: 'Shape' },
+    { id: 'text', label: 'Text' },
+    { id: 'color', label: 'Color' },
+  ];
+
+  const pinnedBar = (
+    <div className="grid grid-cols-3 gap-1.5">
+      <button
+        type="button"
+        onClick={() => updateSketch({ hasKeychainLoop: !sketch.hasKeychainLoop })}
+        className={`toy-btn flex h-7 items-center justify-center gap-1 rounded-lg text-[10.5px] font-extrabold transition ${
+          sketch.hasKeychainLoop
+            ? 'bg-emerald-500 text-white shadow-sm'
+            : 'bg-slate-100 text-slate-600'
+        }`}
+      >
+        <KeyRound className="h-3.5 w-3.5" />
+        Loop: {sketch.hasKeychainLoop ? 'ON' : 'OFF'}
+      </button>
+      <button
+        type="button"
+        onClick={() => updateSketch({ baseColor: activeColor })}
+        disabled={!canUseColor(activeColor)}
+        className="toy-btn flex h-7 items-center justify-center gap-1 rounded-lg bg-slate-100 text-[10.5px] font-extrabold text-slate-700 disabled:opacity-40"
+      >
+        <span
+          className="h-3 w-3 rounded-full border border-slate-400"
+          style={{ backgroundColor: sketch.baseColor }}
+        />
+        Paint Base
+      </button>
+      <button
+        type="button"
+        onClick={handleClearCanvas}
+        className="toy-btn flex h-7 items-center justify-center gap-1 rounded-lg bg-rose-50 text-[10.5px] font-extrabold text-rose-600 hover:bg-rose-100"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+        Clear
+      </button>
+    </div>
+  );
+
   return (
-    <div className="nice-scroll flex h-full w-full flex-col gap-3 overflow-y-auto bg-white p-3.5">
+    <div className="flex h-full w-full flex-col bg-white">
       {!hideCanvas && (
-        <div className="flex shrink-0 flex-col items-center gap-2">
-          <div className="flex w-full items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-slate-900">Sketch & Stamp</h2>
-            <button
-              type="button"
-              onClick={handleClearCanvas}
-              className="flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1 text-xs font-extrabold text-rose-600 hover:bg-rose-100"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Clear
-            </button>
-          </div>
+        <div className="flex shrink-0 flex-col items-center gap-1.5 border-b border-slate-100 p-3">
           <SketchPadCanvas tool={tool} />
         </div>
       )}
 
-      {/* Horizontal Scrollable Tool & Stamp Strip (always visible even in compact mobile sheet!) */}
-      <div className="flex shrink-0 flex-col gap-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-            Brush & Stamps
-          </span>
-          {isStampTool(tool) && (
-            <button
-              type="button"
-              onClick={handleDropStampCenter}
-              className="flex items-center gap-0.5 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black text-white shadow-sm hover:bg-amber-600"
-            >
-              <Plus className="h-3 w-3" />
-              Drop Center
-            </button>
-          )}
-        </div>
-
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => pickTool('brush')}
-            className={`toy-btn flex h-12 min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
-              tool === 'brush'
-                ? 'bg-[#2B7DE9] text-white shadow-toy'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <Brush className="h-4 w-4" />
-            Brush
-          </button>
-          <button
-            type="button"
-            onClick={() => pickTool('eraser')}
-            className={`toy-btn flex h-12 min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
-              tool === 'eraser'
-                ? 'bg-rose-500 text-white shadow-toy'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <Eraser className="h-4 w-4" />
-            Erase
-          </button>
-
-          <div className="my-1 w-px shrink-0 bg-slate-200" />
-
-          {STAMPS.map((st) => (
-            <button
-              key={st.id}
-              type="button"
-              onClick={() => pickTool(st.id)}
-              title={`Stamp ${st.label}`}
-              className={`toy-btn flex h-12 min-w-[52px] shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
-                tool === st.id
-                  ? 'bg-[#F77F00] text-white shadow-toy'
-                  : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
-              }`}
-            >
-              {st.icon}
-              <span>{st.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Base Color & Separate Keychain Loop Toggle Row */}
-      <div className="grid shrink-0 grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => updateSketch({ baseColor: activeColor })}
-          disabled={!canUseColor(activeColor)}
-          className="toy-btn flex h-10 items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-xs font-extrabold text-slate-700 hover:bg-slate-200 disabled:opacity-40"
+      <div className="min-h-0 flex-1">
+        <PagedCardShell
+          pages={pages}
+          activePage={page}
+          onSelectPage={setPage}
+          accentClass="bg-[#F77F00]"
+          pinnedBar={pinnedBar}
         >
-          <span
-            className="h-3.5 w-3.5 rounded-full border border-slate-400"
-            style={{ backgroundColor: sketch.baseColor }}
-          />
-          Paint Base
-        </button>
-
-        <button
-          type="button"
-          onClick={() => updateSketch({ hasKeychainLoop: !sketch.hasKeychainLoop })}
-          className={`toy-btn flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition ${
-            sketch.hasKeychainLoop
-              ? 'bg-emerald-500 text-white shadow-toy'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-          }`}
-        >
-          <KeyRound className="h-4 w-4" />
-          Loop: {sketch.hasKeychainLoop ? 'ON' : 'OFF'}
-        </button>
-      </div>
-
-      {/* Base Shape Presets & Loop Position */}
-      <div className="flex shrink-0 flex-col gap-1.5 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
-        <div className="flex items-center justify-between text-[10px] font-extrabold uppercase text-slate-500">
-          <span>Base Shape</span>
-          {sketch.hasKeychainLoop && (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => updateSketch({ loopPosition: 'top' })}
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
-                  (sketch.loopPosition ?? 'top') === 'top'
-                    ? 'bg-emerald-500 text-white'
-                    : 'bg-white text-slate-600'
-                }`}
-              >
-                Loop Top
-              </button>
-              <button
-                type="button"
-                onClick={() => updateSketch({ loopPosition: 'left' })}
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
-                  sketch.loopPosition === 'left'
-                    ? 'bg-emerald-500 text-white'
-                    : 'bg-white text-slate-600'
-                }`}
-              >
-                Loop Left
-              </button>
-            </div>
+          {page === 'draw' && (
+            <>
+              <div className="grid grid-cols-5 gap-1">
+                <button
+                  type="button"
+                  onClick={() => pickTool('brush')}
+                  className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                    tool === 'brush'
+                      ? 'bg-[#2B7DE9] text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  <Brush className="h-4 w-4" />
+                  Draw
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pickTool('eraser')}
+                  className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                    tool === 'eraser'
+                      ? 'bg-rose-500 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  <Eraser className="h-4 w-4" />
+                  Erase
+                </button>
+                {STAMPS.slice(0, 3).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => pickTool(st.id)}
+                    className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                      tool === st.id
+                        ? 'bg-[#F77F00] text-white shadow-sm'
+                        : 'bg-amber-50 text-amber-900'
+                    }`}
+                  >
+                    {st.icon}
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-5 gap-1">
+                {STAMPS.slice(3).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => pickTool(st.id)}
+                    className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                      tool === st.id
+                        ? 'bg-[#F77F00] text-white shadow-sm'
+                        : 'bg-amber-50 text-amber-900'
+                    }`}
+                  >
+                    {st.icon}
+                    {st.label}
+                  </button>
+                ))}
+                {isStampTool(tool) && (
+                  <button
+                    type="button"
+                    onClick={handleDropStampCenter}
+                    className="toy-btn flex h-11 flex-col items-center justify-center rounded-xl bg-amber-500 text-[9px] font-black text-white shadow-sm"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Center
+                  </button>
+                )}
+              </div>
+            </>
           )}
-        </div>
-        <div className="grid grid-cols-5 gap-1">
-          {(
-            [
-              { id: 'square', label: 'Sq' },
-              { id: 'pill', label: 'Pill' },
-              { id: 'heart', label: 'Heart' },
-              { id: 'tag', label: 'Tag' },
-              { id: 'cloud', label: 'Cloud' },
-            ] as const
-          ).map((sh) => (
-            <button
-              key={sh.id}
-              type="button"
-              onClick={() => updateSketch({ baseShape: sh.id })}
-              className={`h-8 rounded-lg text-[10px] font-extrabold transition ${
-                (sketch.baseShape ?? 'square') === sh.id
-                  ? 'bg-[#2B7DE9] text-white shadow-sm'
-                  : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              {sh.label}
-            </button>
-          ))}
-        </div>
-      </div>
 
-      {/* Name / Text Input */}
-      <div className="flex shrink-0 flex-col gap-1">
-        <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-          <span className="flex items-center gap-1">
-            <Type className="h-3.5 w-3.5" /> Name / Text
-          </span>
-          <button
-            type="button"
-            onClick={() => updateSketch({ textColor: activeColor })}
-            className="font-bold text-sky-600 hover:underline"
-          >
-            Paint text
-          </button>
-        </div>
-        <input
-          type="text"
-          maxLength={12}
-          value={sketch.text}
-          onChange={(e) => updateSketch({ text: e.target.value }, true)}
-          placeholder="Type your name..."
-          className="h-10 rounded-xl border-2 border-slate-200 bg-slate-50 px-3 font-display text-sm font-bold uppercase tracking-wider text-slate-800 outline-none focus:border-sky-400"
-        />
-      </div>
+          {page === 'shape' && (
+            <>
+              <div className="grid grid-cols-5 gap-1.5">
+                {(
+                  [
+                    { id: 'square', label: 'Square' },
+                    { id: 'pill', label: 'Pill' },
+                    { id: 'heart', label: 'Heart' },
+                    { id: 'tag', label: 'Tag' },
+                    { id: 'cloud', label: 'Cloud' },
+                  ] as const
+                ).map((sh) => (
+                  <button
+                    key={sh.id}
+                    type="button"
+                    onClick={() => updateSketch({ baseShape: sh.id })}
+                    className={`toy-btn h-11 rounded-xl text-[10.5px] font-extrabold transition ${
+                      (sketch.baseShape ?? 'square') === sh.id
+                        ? 'bg-[#2B7DE9] text-white shadow-sm'
+                        : 'bg-sky-50 text-sky-900'
+                    }`}
+                  >
+                    {sh.label}
+                  </button>
+                ))}
+              </div>
+              {sketch.hasKeychainLoop && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => updateSketch({ loopPosition: 'top' })}
+                    className={`toy-btn h-9 rounded-xl text-xs font-extrabold ${
+                      (sketch.loopPosition ?? 'top') === 'top'
+                        ? 'bg-emerald-500 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    Loop Top
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSketch({ loopPosition: 'left' })}
+                    className={`toy-btn h-9 rounded-xl text-xs font-extrabold ${
+                      sketch.loopPosition === 'left'
+                        ? 'bg-emerald-500 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    Loop Left
+                  </button>
+                </div>
+              )}
+            </>
+          )}
 
-      {/* Compact Height Sliders */}
-      <div className="grid shrink-0 grid-cols-2 gap-2.5 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
-        <div className="flex flex-col gap-1">
-          <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
-            <span>Base</span>
-            <span className="text-sky-700">{sketch.baseHeight}mm</span>
-          </div>
-          <input
-            type="range"
-            min={2}
-            max={6}
-            step={0.5}
-            value={sketch.baseHeight}
-            onChange={(e) => updateSketch({ baseHeight: Number(e.target.value) }, true)}
-            className="kid-slider w-full"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
-            <span>Art</span>
-            <span className="text-sky-700">{sketch.artHeight}mm</span>
-          </div>
-          <input
-            type="range"
-            min={2}
-            max={8}
-            step={0.5}
-            value={sketch.artHeight}
-            onChange={(e) => updateSketch({ artHeight: Number(e.target.value) }, true)}
-            className="kid-slider w-full"
-          />
-        </div>
+          {page === 'text' && (
+            <>
+              <div className="flex items-center gap-1.5">
+                <Type className="h-4 w-4 shrink-0 text-slate-400" />
+                <input
+                  type="text"
+                  maxLength={12}
+                  value={sketch.text}
+                  onChange={(e) => updateSketch({ text: e.target.value }, true)}
+                  placeholder="Type your name..."
+                  className="h-9 flex-1 rounded-xl border-2 border-slate-200 bg-slate-50 px-3 font-display text-sm font-bold uppercase tracking-wider text-slate-800 outline-none focus:border-sky-400"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
+                    <span>Base Height</span>
+                    <span className="text-sky-700">{sketch.baseHeight}mm</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={6}
+                    step={0.5}
+                    value={sketch.baseHeight}
+                    onChange={(e) => updateSketch({ baseHeight: Number(e.target.value) }, true)}
+                    className="kid-slider w-full"
+                  />
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
+                    <span>Art Height</span>
+                    <span className="text-sky-700">{sketch.artHeight}mm</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={8}
+                    step={0.5}
+                    value={sketch.artHeight}
+                    onChange={(e) => updateSketch({ artHeight: Number(e.target.value) }, true)}
+                    className="kid-slider w-full"
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          {page === 'color' && (
+            <>
+              <SwatchRow
+                label="Base Color"
+                selectedHex={sketch.baseColor}
+                onPick={(hex) => updateSketch({ baseColor: hex })}
+              />
+              <SwatchRow
+                label="Name / Text Color"
+                selectedHex={sketch.textColor}
+                onPick={(hex) => updateSketch({ textColor: hex })}
+              />
+            </>
+          )}
+        </PagedCardShell>
       </div>
     </div>
   );
