@@ -40,6 +40,16 @@ export const BED_PRESETS: BedPreset[] = [
     badge: '110×110×120 mm',
   },
   {
+    id: 'prusa_mk4s',
+    name: 'Prusa MK4S',
+    shortName: 'MK4S',
+    width: 250,
+    depth: 210,
+    height: 220,
+    defaultNozzles: 1,
+    badge: '250×210×220 mm',
+  },
+  {
     id: 'standard',
     name: 'Standard Printer',
     shortName: 'Standard',

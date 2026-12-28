@@ -3,7 +3,7 @@ export type VoxelSubTab = 'blocks' | 'toys';
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type NozzleLimit = 1 | 2 | 3 | 4 | 9;
 export type MultiColorMode = 'single' | 'parts' | 'layers' | 'ams';
-export type BedPresetId = 'toybox_alpha' | 'toybox_luna' | 'standard';
+export type BedPresetId = 'toybox_alpha' | 'toybox_luna' | 'prusa_mk4s' | 'standard';
 
 export interface BedPreset {
   id: BedPresetId;
