@@ -98,8 +98,12 @@ export function getUsedColorsFromObjects(objects: SceneObject[]): string[] {
       }
     } else if (item.kind === 'bead') {
       if (item.bead.pattern === 'rainbow') {
+        const count =
+          item.bead.lines && item.bead.lines.length > 0
+            ? item.bead.lines.reduce((acc, l) => acc + Array.from(l.trim()).filter((c) => c !== ' ').length, 0)
+            : (item.bead.word.trim() || 'A').length;
         ['#E63946', '#F77F00', '#FCBF49', '#2A9D8F', '#2B7DE9', '#7B2CBF']
-          .slice(0, Math.max(1, (item.bead.word.trim() || 'A').length))
+          .slice(0, Math.max(1, count))
           .forEach((h) => set.add(h));
       } else if (item.bead.pattern === 'alternating') {
         set.add(item.bead.primaryColor.toUpperCase());

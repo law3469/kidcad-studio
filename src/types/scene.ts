@@ -178,6 +178,7 @@ export interface BeadConfig {
   secondaryColor: string;
   accentColor: string;
   // v2 upgrades (optional for backward compatibility with saved designs)
+  lines?: string[]; // 1–3 rows of text/stamps (e.g. ['ZOEY', 'ROCKS', '★'])
   items?: BeadItem[];
   fontStyle?: BeadFontStyle;
   artScale?: number; // 0.5–1.3
