@@ -79,7 +79,9 @@ export function computePrintStats(objects: SceneObject[], bed: BedPreset): Print
 
   const volumeCm3 = volumeMm3 / 1000;
   // Rough Toybox/FDM print time estimate: ~4.5 min per cm^3 + 4 min warmup/first layer
-  const estimatedMinutes = volumeCm3 > 0.01 ? Math.max(5, Math.round(4 + volumeCm3 * 4.5)) : 0;
+  const hasSplitFlat = objects.some((o) => o.kind === 'animal' && o.animal.printMode === 'split_flat');
+  const rawMinutes = volumeCm3 > 0.01 ? Math.max(5, Math.round(4 + volumeCm3 * 4.5)) : 0;
+  const estimatedMinutes = hasSplitFlat ? Math.max(5, Math.round(rawMinutes * 0.88)) : rawMinutes;
 
   return {
     widthMm: Number(size.x.toFixed(1)),

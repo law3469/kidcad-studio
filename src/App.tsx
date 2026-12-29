@@ -18,6 +18,7 @@ import { FlexiStudioPanel } from './components/FlexiStudioPanel';
 import { ExportModal } from './components/ExportModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GalleryDrawer } from './components/GalleryDrawer';
+import { SettingsModal } from './components/SettingsModal';
 import { ClearConfirmModal, NozzlePromptModal } from './components/Modals';
 import { useKidCadStore } from './store/useKidCadStore';
 
@@ -191,6 +192,7 @@ export const App: React.FC = () => {
         <ExportModal />
       </ErrorBoundary>
       <GalleryDrawer />
+      <SettingsModal />
       <NozzlePromptModal />
       <ClearConfirmModal />
     </div>

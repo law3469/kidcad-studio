@@ -51,6 +51,54 @@ import {
 import { buildWorldColoredParts } from '../utils/geometryBuilder';
 
 const GALLERY_STORAGE_KEY = 'kidcad_studio_gallery_v1';
+const SETTINGS_STORAGE_KEY = 'kidcad_studio_settings_v1';
+
+export type AgeMode = 'little' | 'builder' | 'pro';
+export type StudioToggleId = 'bead' | 'pal' | 'animal' | 'flexi' | 'keychain' | 'voxel' | 'shape';
+
+export const ALL_STUDIO_IDS: StudioToggleId[] = [
+  'bead',
+  'pal',
+  'animal',
+  'flexi',
+  'keychain',
+  'voxel',
+  'shape',
+];
+
+export const AGE_MODE_PRESETS: Record<AgeMode, StudioToggleId[]> = {
+  little: ['bead', 'animal', 'keychain', 'flexi'],
+  builder: ['bead', 'pal', 'animal', 'flexi', 'keychain', 'voxel'],
+  pro: [...ALL_STUDIO_IDS],
+};
+
+function loadInitialSettings(): { ageMode: AgeMode; enabledStudios: StudioToggleId[] } {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.enabledStudios) && parsed.enabledStudios.length > 0) {
+        return {
+          ageMode: (['little', 'builder', 'pro'].includes(parsed.ageMode)
+            ? parsed.ageMode
+            : 'pro') as AgeMode,
+          enabledStudios: parsed.enabledStudios as StudioToggleId[],
+        };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { ageMode: 'pro', enabledStudios: [...ALL_STUDIO_IDS] };
+}
+
+function saveSettings(ageMode: AgeMode, enabledStudios: StudioToggleId[]): void {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ageMode, enabledStudios }));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export type VoxelTool = 'place' | 'erase' | 'paint';
 
@@ -181,6 +229,9 @@ interface KidCadState {
   cameraResetTrigger: number;
   exportModalOpen: boolean;
   galleryOpen: boolean;
+  settingsOpen: boolean;
+  ageMode: AgeMode;
+  enabledStudios: StudioToggleId[];
   clearConfirmOpen: boolean;
   gallery: GalleryItem[];
 
@@ -225,6 +276,9 @@ interface KidCadState {
   triggerCameraReset: () => void;
   setExportModalOpen: (open: boolean) => void;
   setGalleryOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean) => void;
+  setAgeMode: (mode: AgeMode) => void;
+  toggleStudioEnabled: (studioId: StudioToggleId) => void;
   setClearConfirmOpen: (open: boolean) => void;
   showToast: (msg: string) => void;
   setThumbnailGetter: (fn: (() => string) | null) => void;
@@ -365,6 +419,8 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   cameraResetTrigger: 0,
   exportModalOpen: false,
   galleryOpen: false,
+  settingsOpen: false,
+  ...loadInitialSettings(),
   clearConfirmOpen: false,
   gallery: loadGalleryFromStorage(),
 
@@ -643,6 +699,33 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   setGalleryOpen: (open) => {
     if (get().soundEnabled) sfx.click();
     set({ galleryOpen: open });
+  },
+
+  setSettingsOpen: (open) => {
+    if (get().soundEnabled) sfx.click();
+    set({ settingsOpen: open });
+  },
+
+  setAgeMode: (ageMode) => {
+    if (get().soundEnabled) sfx.click();
+    const enabledStudios = [...AGE_MODE_PRESETS[ageMode]];
+    saveSettings(ageMode, enabledStudios);
+    set({ ageMode, enabledStudios });
+    const label = ageMode === 'little' ? 'Little (5–7)' : ageMode === 'builder' ? 'Builder (8–10)' : 'Pro / Parent (11+)';
+    get().showToast(`Switched to ${label} mode!`);
+  },
+
+  toggleStudioEnabled: (studioId) => {
+    const cur = get().enabledStudios;
+    const exists = cur.includes(studioId);
+    if (exists && cur.length <= 1) {
+      get().showToast('Keep at least 1 studio enabled!');
+      return;
+    }
+    const next = exists ? cur.filter((id) => id !== studioId) : [...cur, studioId];
+    saveSettings(get().ageMode, next);
+    if (get().soundEnabled) sfx.click();
+    set({ enabledStudios: next });
   },
 
   setClearConfirmOpen: (open) => set({ clearConfirmOpen: open }),
@@ -1832,9 +1915,15 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
 
   getUsedColors: () => {
     const { objects, nozzleLimit, colorMode } = get();
-    if (nozzleLimit === 1 && colorMode === 'single' && objects.length > 0 && objects.every((o) => o.kind === 'animal')) {
-      const first = objects[0];
-      if (first.kind === 'animal') return [first.animal.colors.body.toUpperCase()];
+    if (nozzleLimit === 1 && colorMode === 'single' && objects.length > 0) {
+      if (objects.every((o) => o.kind === 'animal')) {
+        const first = objects[0];
+        if (first.kind === 'animal') return [first.animal.colors.body.toUpperCase()];
+      }
+      if (objects.every((o) => o.kind === 'pal')) {
+        const first = objects[0];
+        if (first.kind === 'pal') return [first.pal.colors.body.toUpperCase()];
+      }
     }
     return getUsedColorsFromObjects(objects);
   },

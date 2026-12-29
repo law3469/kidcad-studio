@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dices, Layers, UserRound } from 'lucide-react';
+import { Ban, Dices, Layers, UserRound } from 'lucide-react';
 import {
   PAL_BODIES,
   PAL_FACES,
@@ -38,6 +38,9 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
   const setPalPartColor = useKidCadStore((s) => s.setPalPartColor);
   const randomizePal = useKidCadStore((s) => s.randomizePal);
   const setMode = useKidCadStore((s) => s.setMode);
+  const nozzleLimit = useKidCadStore((s) => s.nozzleLimit);
+  const colorMode = useKidCadStore((s) => s.colorMode);
+  const singleColorPal = nozzleLimit === 1 && colorMode === 'single';
 
   const [page, setPage] = useState<PalPage>('body');
 
@@ -152,14 +155,19 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
               key={f.id}
               type="button"
               onClick={() => updatePalConfig({ faceId: f.id })}
-              className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl px-1 text-[9.5px] font-extrabold ${
+              className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
                 pal.faceId === f.id
-                  ? 'bg-[#7B2CBF] text-white shadow-sm'
-                  : 'bg-purple-50 text-purple-900 hover:bg-purple-100'
+                  ? 'border-[#7B2CBF] bg-purple-50 text-purple-900 shadow-sm ring-1 ring-[#7B2CBF]/40'
+                  : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-purple-300'
               }`}
             >
-              <span className="text-base leading-none">{f.emoji}</span>
-              <span className="mt-0.5 truncate">{f.label}</span>
+              <img
+                src={`/icons/pal/face_${f.id}.webp`}
+                alt={f.label}
+                className="h-7 w-7 shrink-0 rounded-md object-cover"
+                loading="lazy"
+              />
+              <span className="mt-0.5 truncate leading-none">{f.label}</span>
             </button>
           ))}
         </div>
@@ -171,8 +179,13 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
             const hatIcon: Record<string, string> = {
               crown: '/icons/addons/crown.webp',
               top_hat: '/icons/addons/tophat.webp',
+              wizard_hat: '/icons/pal/hat_wizard_hat.webp',
+              beanie: '/icons/pal/hat_beanie.webp',
+              mohawk: '/icons/pal/hat_mohawk.webp',
               bunny_ears: '/icons/pets/bunny.webp',
               cat_ears: '/icons/pets/cat.webp',
+              propeller: '/icons/pal/hat_propeller.webp',
+              antenna: '/icons/pal/hat_antenna.webp',
             };
             return (
               <button
@@ -189,11 +202,11 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
                   <img
                     src={hatIcon[h.id]}
                     alt={h.label}
-                    className="h-7 w-7 rounded-md object-cover"
+                    className="h-7 w-7 shrink-0 rounded-md object-cover"
                     loading="lazy"
                   />
                 ) : (
-                  <span className="text-base leading-none">{h.emoji}</span>
+                  <Ban className="h-5 w-5 text-slate-400" />
                 )}
                 <span className="mt-0.5 truncate leading-none">{h.label}</span>
               </button>
@@ -206,10 +219,14 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
         <div className="grid grid-cols-5 gap-1.5">
           {PAL_GEARS.map((g) => {
             const gearIcon: Record<string, string> = {
+              backpack: '/icons/pal/gear_backpack.webp',
+              cape: '/icons/pal/gear_cape.webp',
               wings: '/icons/addons/wings.webp',
               bow: '/icons/addons/bow.webp',
-              jetpack: '/icons/studios/rocket.webp',
+              shield: '/icons/pal/gear_shield.webp',
+              wand: '/icons/pal/gear_wand.webp',
               tail: '/icons/flexi/gecko.webp',
+              jetpack: '/icons/studios/rocket.webp',
             };
             return (
               <button
@@ -226,11 +243,11 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
                   <img
                     src={gearIcon[g.id]}
                     alt={g.label}
-                    className="h-7 w-7 rounded-md object-cover"
+                    className="h-7 w-7 shrink-0 rounded-md object-cover"
                     loading="lazy"
                   />
                 ) : (
-                  <span className="text-base leading-none">{g.emoji}</span>
+                  <Ban className="h-5 w-5 text-slate-400" />
                 )}
                 <span className="mt-0.5 truncate leading-none">{g.label}</span>
               </button>
@@ -241,32 +258,47 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
 
       {page === 'color' && (
         <>
-          <div className="grid grid-cols-6 gap-1">
-            {COLOR_SLOTS.map((slot) => (
-              <button
-                key={slot.id}
-                type="button"
-                onClick={() => setActivePalSlot(slot.id)}
-                className={`flex h-7 items-center justify-center gap-1 rounded-lg text-[9.5px] font-extrabold transition ${
-                  activePalSlot === slot.id
-                    ? 'bg-sky-100 text-sky-900 ring-2 ring-sky-500'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400"
-                  style={{ backgroundColor: pal.colors[slot.id] }}
-                />
-                <span>{slot.label}</span>
-              </button>
-            ))}
-          </div>
+          {singleColorPal ? (
+            <SwatchRow
+              label="Filament Color (1 Nozzle)"
+              selectedHex={pal.colors.body}
+              onPick={(hex) => {
+                const c = hex.toUpperCase();
+                updatePalConfig({
+                  colors: { body: c, head: c, limbs: c, face: c, hat: c, gear: c },
+                });
+              }}
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-6 gap-1">
+                {COLOR_SLOTS.map((slot) => (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => setActivePalSlot(slot.id)}
+                    className={`flex h-7 items-center justify-center gap-1 rounded-lg text-[9.5px] font-extrabold transition ${
+                      activePalSlot === slot.id
+                        ? 'bg-sky-100 text-sky-900 ring-2 ring-sky-500'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400"
+                      style={{ backgroundColor: pal.colors[slot.id] }}
+                    />
+                    <span>{slot.label}</span>
+                  </button>
+                ))}
+              </div>
 
-          <SwatchRow
-            label={`${activePalSlot.charAt(0).toUpperCase()}${activePalSlot.slice(1)} Color`}
-            selectedHex={pal.colors[activePalSlot]}
-            onPick={(hex) => setPalPartColor(activePalSlot, hex)}
-          />
+              <SwatchRow
+                label={`${activePalSlot.charAt(0).toUpperCase()}${activePalSlot.slice(1)} Color`}
+                selectedHex={pal.colors[activePalSlot]}
+                onPick={(hex) => setPalPartColor(activePalSlot, hex)}
+              />
+            </>
+          )}
 
           <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-50 p-2 ring-1 ring-slate-200">
             <div className="flex flex-col gap-0.5">

@@ -334,13 +334,13 @@ const SceneObjectMesh: React.FC<{
               onPointerDown={(e) => {
                 if (mode === 'pal') {
                   e.stopPropagation();
-                  setPalPartColor(part.slot, activeColor);
+                  setPalPartColor(singleColorPet ? 'body' : part.slot, activeColor);
                 }
               }}
             >
               <meshStandardMaterial
-                color={part.color}
-                roughness={0.38}
+                color={singleColorPet ? obj.pal.colors.body : part.color}
+                roughness={singleColorPet ? (part.slot === 'face' ? 0.72 : 0.56) : 0.38}
                 metalness={0.05}
                 emissive={emissiveColor}
                 emissiveIntensity={emissiveIntensity}

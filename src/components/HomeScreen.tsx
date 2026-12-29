@@ -47,9 +47,11 @@ export const HomeScreen: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [designPage, setDesignPage] = useState(0);
   const [studioPage, setStudioPage] = useState(0);
+  const enabledStudios = useKidCadStore((s) => s.enabledStudios);
 
   const studios: StudioCardDef[] = useMemo(
-    () => [
+    () =>
+      [
       {
         id: 'bead',
         emoji: '📿',
@@ -120,8 +122,8 @@ export const HomeScreen: React.FC = () => {
         subClass: 'text-purple-800',
         onOpen: () => setMode('shape'),
       },
-    ],
-    [openStarterKit, setMode]
+    ].filter((s) => enabledStudios.includes(s.id as any)),
+    [openStarterKit, setMode, enabledStudios]
   );
 
   // Horizontal paging sizes (ready to paginate automatically as more designs or studios are added!)

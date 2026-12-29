@@ -6,6 +6,7 @@ import {
   FolderHeart,
   Palette,
   Printer,
+  Settings,
   Volume2,
   VolumeX,
   X,
@@ -31,6 +32,7 @@ export const TopBar: React.FC = () => {
   const toggleSound = useKidCadStore((s) => s.toggleSound);
   const setExportModalOpen = useKidCadStore((s) => s.setExportModalOpen);
   const setGalleryOpen = useKidCadStore((s) => s.setGalleryOpen);
+  const setSettingsOpen = useKidCadStore((s) => s.setSettingsOpen);
   const gallery = useKidCadStore((s) => s.gallery);
   const activeProjectTitle = useKidCadStore((s) => s.activeProjectTitle);
   const setProjectTitle = useKidCadStore((s) => s.setProjectTitle);
@@ -297,6 +299,17 @@ export const TopBar: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Age Mode & Studios Settings */}
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          aria-label="Age Mode and Studio Settings"
+          title="Age Mode & Studios"
+          className="toy-btn flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700 shadow-sm hover:bg-slate-200"
+        >
+          <Settings className="h-[18px] w-[18px] shrink-0" />
+        </button>
 
         {/* My Creations Gallery */}
         <button
