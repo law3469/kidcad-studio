@@ -116,6 +116,7 @@ export const TopBar: React.FC = () => {
               { id: 'sketch', label: 'Keychain' },
               { id: 'bead', label: 'Beads' },
               { id: 'pal', label: 'Pal' },
+              { id: 'animal', label: 'Pets' },
               { id: 'flexi', label: 'Flexi' },
               { id: 'voxel', label: 'Build' },
               { id: 'shape', label: 'CAD' },

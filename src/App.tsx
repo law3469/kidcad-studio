@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, CircleDot, PencilRuler, Shapes, Waves } from 'lucide-react';
+import { Bot, CircleDot, PawPrint, PencilRuler, Shapes, Waves } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { HomeScreen } from './components/HomeScreen';
 import { Viewport3D } from './components/Viewport3D';
@@ -13,6 +13,7 @@ import { VoxelModePanel } from './components/VoxelModePanel';
 import { ShapeLabPanel } from './components/ShapeLabPanel';
 import { BeadStudioPanel } from './components/BeadStudioPanel';
 import { PalStudioPanel } from './components/PalStudioPanel';
+import { AnimalStudioPanel } from './components/AnimalStudioPanel';
 import { FlexiStudioPanel } from './components/FlexiStudioPanel';
 import { ExportModal } from './components/ExportModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -63,6 +64,7 @@ export const App: React.FC = () => {
                 )}
                 {mode === 'bead' && <BeadStudioPanel />}
                 {mode === 'pal' && <PalStudioPanel />}
+                {mode === 'animal' && <AnimalStudioPanel />}
                 {mode === 'flexi' && <FlexiStudioPanel />}
                 {mode === 'voxel' && <VoxelModePanel />}
                 {mode === 'shape' && <ShapeLabPanel />}
@@ -132,6 +134,7 @@ export const App: React.FC = () => {
                   )}
                   {mode === 'bead' && <BeadStudioPanel />}
                   {mode === 'pal' && <PalStudioPanel />}
+                  {mode === 'animal' && <AnimalStudioPanel />}
                   {mode === 'flexi' && <FlexiStudioPanel />}
                   {mode === 'voxel' && <VoxelModePanel />}
                   {mode === 'shape' && <ShapeLabPanel />}
@@ -141,11 +144,12 @@ export const App: React.FC = () => {
               {/* Fixed Bottom Navigation Bar (54px + safe-area inset) */}
               <nav
                 aria-label="Mobile creator modes"
-                className="grid min-h-[54px] shrink-0 grid-cols-5 gap-0.5 border-t border-slate-200 bg-white px-1.5 pb-[max(4px,env(safe-area-inset-bottom))] pt-1"
+                className="grid min-h-[54px] shrink-0 grid-cols-6 gap-0.5 border-t border-slate-200 bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1"
               >
                 {[
                   { id: 'bead' as const, label: 'Beads', icon: CircleDot },
                   { id: 'pal' as const, label: 'Pal', icon: Bot },
+                  { id: 'animal' as const, label: 'Pets', icon: PawPrint },
                   { id: 'flexi' as const, label: 'Flexi', icon: Waves },
                   { id: 'sketch' as const, label: 'Key', icon: PencilRuler },
                   { id: 'shape' as const, label: 'CAD', icon: Shapes },

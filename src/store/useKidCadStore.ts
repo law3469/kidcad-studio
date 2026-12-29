@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import {
+  AnimalColorSlot,
+  AnimalConfig,
   BeadConfig,
   BedPresetId,
   CreatorMode,
@@ -27,6 +29,14 @@ import {
   PAL_GEARS,
   PAL_HATS,
 } from '../catalog/palParts';
+import {
+  ANIMAL_EARS,
+  ANIMAL_HEADS,
+  ANIMAL_PROPS,
+  ANIMAL_RECIPES,
+  ANIMAL_TAILS,
+  DEFAULT_ANIMAL_CONFIG,
+} from '../catalog/animalParts';
 import { DEFAULT_FLEXI_CONFIG, FLEXI_CREATURES } from '../catalog/flexiParts';
 import { BED_PRESETS, DEFAULT_SKETCH, FILAMENT_COLORS, VOXEL_SIZE_MM, hexDistance } from '../utils/constants';
 import { TOY_KITS } from '../utils/toyKits';
@@ -122,6 +132,10 @@ export function getUsedColorsFromObjects(objects: SceneObject[]): string[] {
       }
     } else if (item.kind === 'pal') {
       Object.values(item.pal.colors).forEach((hex) => {
+        if (hex) set.add(hex.toUpperCase());
+      });
+    } else if (item.kind === 'animal') {
+      Object.values(item.animal.colors).forEach((hex) => {
         if (hex) set.add(hex.toUpperCase());
       });
     } else if (item.kind === 'flexi') {
@@ -274,6 +288,16 @@ interface KidCadState {
   toggleFlexiWiggle: () => void;
   syncFlexiToScene: () => void;
 
+  // Animal Studio actions
+  animalConfig: AnimalConfig;
+  activeAnimalSlot: AnimalColorSlot;
+  setActiveAnimalSlot: (slot: AnimalColorSlot) => void;
+  updateAnimalConfig: (patch: Partial<AnimalConfig>, skipHistory?: boolean) => void;
+  setAnimalPartColor: (slot: AnimalColorSlot, hex: string) => void;
+  applyAnimalRecipe: (recipeId: string) => void;
+  randomizeAnimal: () => void;
+  syncAnimalToScene: () => void;
+
   // Project / Gallery / Cloud Sync actions
   setProjectTitle: (title: string) => void;
   startNewDesign: (title?: string) => void;
@@ -325,6 +349,8 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   activePalSlot: 'body',
   flexiConfig: JSON.parse(JSON.stringify(DEFAULT_FLEXI_CONFIG)) as FlexiConfig,
   flexiWiggle: false,
+  animalConfig: JSON.parse(JSON.stringify(DEFAULT_ANIMAL_CONFIG)) as AnimalConfig,
+  activeAnimalSlot: 'body',
 
   transformMode: 'translate',
   snapGrid: 1,
@@ -357,9 +383,14 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     const s = get();
     if (s.soundEnabled) sfx.click();
     const isSpecialized = (m: CreatorMode) =>
-      m === 'sketch' || m === 'bead' || m === 'pal' || m === 'flexi';
+      m === 'sketch' || m === 'bead' || m === 'pal' || m === 'flexi' || m === 'animal';
     const onlyStudioObjects = s.objects.every(
-      (o) => o.kind === 'sketch' || o.kind === 'bead' || o.kind === 'pal' || o.kind === 'flexi'
+      (o) =>
+        o.kind === 'sketch' ||
+        o.kind === 'bead' ||
+        o.kind === 'pal' ||
+        o.kind === 'flexi' ||
+        o.kind === 'animal'
     );
 
     if (isSpecialized(mode) && mode !== s.mode && (s.objects.length === 0 || onlyStudioObjects)) {
@@ -368,6 +399,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
         bead: 'My Letter Beads',
         pal: 'My Printer Pal',
         flexi: `Flexi ${s.flexiConfig.creature[0].toUpperCase()}${s.flexiConfig.creature.slice(1)}`,
+        animal: `My ${ANIMAL_RECIPES.find((r) => r.id === s.animalConfig.recipeId)?.name ?? 'Pet'}`,
       };
       set({
         mode,
@@ -379,6 +411,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
       if (mode === 'bead') get().syncBeadToScene();
       if (mode === 'pal') get().syncPalToScene();
       if (mode === 'flexi') get().syncFlexiToScene();
+      if (mode === 'animal') get().syncAnimalToScene();
       return;
     }
 
@@ -395,6 +428,9 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     } else if (mode === 'flexi') {
       const hasFlexi = get().objects.some((o) => o.kind === 'flexi');
       if (!hasFlexi) get().syncFlexiToScene();
+    } else if (mode === 'animal') {
+      const hasAnimal = get().objects.some((o) => o.kind === 'animal');
+      if (!hasAnimal) get().syncAnimalToScene();
     }
   },
 
@@ -1335,6 +1371,108 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     const nextObjects = [...objects];
     if (existingIdx >= 0) nextObjects[existingIdx] = palObj;
     else nextObjects.push(palObj);
+    set({ objects: nextObjects });
+  },
+
+  setActiveAnimalSlot: (slot) => set({ activeAnimalSlot: slot }),
+
+  updateAnimalConfig: (patch, skipHistory = false) => {
+    if (!skipHistory) get().pushHistory();
+    const cur = get().animalConfig;
+    const nextAnimal: AnimalConfig = {
+      ...cur,
+      ...patch,
+      colors: patch.colors ? { ...cur.colors, ...patch.colors } : cur.colors,
+    };
+    set({ animalConfig: nextAnimal, saveStatus: 'dirty' });
+    get().syncAnimalToScene();
+  },
+
+  setAnimalPartColor: (slot, hex) => {
+    get().pushHistory();
+    const cur = get().animalConfig;
+    const nextAnimal: AnimalConfig = {
+      ...cur,
+      colors: { ...cur.colors, [slot]: hex.toUpperCase() },
+    };
+    if (get().soundEnabled) sfx.pop();
+    set({ animalConfig: nextAnimal, activeAnimalSlot: slot, saveStatus: 'dirty' });
+    get().syncAnimalToScene();
+  },
+
+  applyAnimalRecipe: (recipeId) => {
+    const recipe = ANIMAL_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return;
+    get().pushHistory();
+    const cur = get().animalConfig;
+    const nextAnimal: AnimalConfig = {
+      ...JSON.parse(JSON.stringify(recipe.config)),
+      recipeId: recipe.id,
+      printMode: cur.printMode,
+      scaleMm: cur.scaleMm,
+      tagFont: cur.tagFont ?? 'rounded',
+    };
+    if (get().soundEnabled) sfx.pop();
+    set({ animalConfig: nextAnimal, activeProjectTitle: `My ${recipe.name}`, saveStatus: 'dirty' });
+    get().syncAnimalToScene();
+    get().showToast(`Loaded ${recipe.name}!`);
+  },
+
+  randomizeAnimal: () => {
+    get().pushHistory();
+    const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+    const { nozzleLimit, colorMode, animalConfig } = get();
+    const corePalette = FILAMENT_COLORS.filter((c) => c.group === 'core').map((c) => c.hex);
+    const allPalette = FILAMENT_COLORS.map((c) => c.hex);
+    const maxColors =
+      colorMode === 'single' || colorMode === 'ams' ? Math.max(1, Math.min(nozzleLimit, 9)) : 4;
+    const chosen: string[] = [];
+    while (chosen.length < maxColors) {
+      const candidate = pick(chosen.length === 0 ? corePalette : allPalette);
+      if (!chosen.includes(candidate)) chosen.push(candidate);
+    }
+    const nextAnimal: AnimalConfig = {
+      ...animalConfig,
+      recipeId: 'custom',
+      headId: pick(ANIMAL_HEADS).id,
+      earId: pick(ANIMAL_EARS).id,
+      tailId: pick(ANIMAL_TAILS).id,
+      propId: pick(ANIMAL_PROPS).id,
+      pose: pick(['stand', 'sit', 'bow'] as const),
+      bodyLength: Number((0.85 + Math.random() * 0.5).toFixed(2)),
+      chunkiness: Number((0.9 + Math.random() * 0.35).toFixed(2)),
+      colors: {
+        body: pick(chosen),
+        head: pick(chosen),
+        accent: pick(chosen),
+        tail: pick(chosen),
+        eyes: maxColors === 1 ? chosen[0] : '#212529',
+        prop: pick(chosen),
+      },
+    };
+    if (get().soundEnabled) sfx.success();
+    set({ animalConfig: nextAnimal, saveStatus: 'dirty' });
+    get().syncAnimalToScene();
+    get().showToast('New mix-and-match pet!');
+  },
+
+  syncAnimalToScene: () => {
+    const { objects, animalConfig } = get();
+    const existingIdx = objects.findIndex((o) => o.kind === 'animal');
+    const recipe = ANIMAL_RECIPES.find((r) => r.id === animalConfig.recipeId);
+    const animalObj: SceneObject = {
+      id: existingIdx >= 0 ? objects[existingIdx].id : genId('animal'),
+      name: recipe ? `${recipe.name} Pet` : 'Custom Pet',
+      kind: 'animal',
+      color: animalConfig.colors.body,
+      position: existingIdx >= 0 ? objects[existingIdx].position : [0, 0, 0],
+      rotation: existingIdx >= 0 ? objects[existingIdx].rotation : [0, 0, 0],
+      scale: existingIdx >= 0 ? objects[existingIdx].scale : [1, 1, 1],
+      animal: JSON.parse(JSON.stringify(animalConfig)),
+    };
+    const nextObjects = [...objects];
+    if (existingIdx >= 0) nextObjects[existingIdx] = animalObj;
+    else nextObjects.push(animalObj);
     set({ objects: nextObjects });
   },
 

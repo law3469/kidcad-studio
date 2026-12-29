@@ -16,6 +16,7 @@ import { FloatingColorDock } from './FloatingColorDock';
 import { computeLayerPlan } from '../utils/layerPlan';
 import { buildBeadColoredParts } from '../utils/beadBuilder';
 import { buildPalColoredParts } from '../utils/palBuilder';
+import { buildAnimalColoredParts } from '../utils/animalBuilder';
 import { buildFlexiSegments, FlexiSegmentRender } from '../utils/flexiBuilder';
 import { useKidCadStore } from '../store/useKidCadStore';
 import { BED_PRESETS, VOXEL_SIZE_MM } from '../utils/constants';
@@ -146,6 +147,7 @@ const SceneObjectMesh: React.FC<{
   const paintVoxel = useKidCadStore((s) => s.paintVoxel);
   const recolorSelected = useKidCadStore((s) => s.recolorSelected);
   const setPalPartColor = useKidCadStore((s) => s.setPalPartColor);
+  const setAnimalPartColor = useKidCadStore((s) => s.setAnimalPartColor);
   const flexiWiggle = useKidCadStore((s) => s.flexiWiggle);
   const activeColor = useKidCadStore((s) => s.activeColor);
 
@@ -188,6 +190,11 @@ const SceneObjectMesh: React.FC<{
     return buildPalColoredParts(obj.pal);
   }, [obj.kind, obj.kind === 'pal' ? JSON.stringify(obj.pal) : null]);
 
+  const animalParts = useMemo(() => {
+    if (obj.kind !== 'animal') return [];
+    return buildAnimalColoredParts(obj.animal);
+  }, [obj.kind, obj.kind === 'animal' ? JSON.stringify(obj.animal) : null]);
+
   const flexiSegments = useMemo(() => {
     if (obj.kind !== 'flexi') return [];
     return buildFlexiSegments(obj.flexi, false);
@@ -216,6 +223,12 @@ const SceneObjectMesh: React.FC<{
       palParts.forEach((p) => p.geometry.dispose());
     };
   }, [palParts]);
+
+  useEffect(() => {
+    return () => {
+      animalParts.forEach((p) => p.geometry.dispose());
+    };
+  }, [animalParts]);
 
   useEffect(() => {
     return () => {
@@ -320,6 +333,39 @@ const SceneObjectMesh: React.FC<{
                 color={part.color}
                 roughness={0.38}
                 metalness={0.05}
+                emissive={emissiveColor}
+                emissiveIntensity={emissiveIntensity}
+                clippingPlanes={clippingPlanes}
+                clipShadows
+                side={clippingPlanes ? THREE.DoubleSide : THREE.FrontSide}
+              />
+            </mesh>
+            {viewMode === '2d' && (
+              <lineSegments>
+                <edgesGeometry args={[part.geometry, 24]} />
+                <lineBasicMaterial color="#0F172A" transparent opacity={0.55} />
+              </lineSegments>
+            )}
+          </React.Fragment>
+        ))
+      ) : obj.kind === 'animal' ? (
+        animalParts.map((part, idx) => (
+          <React.Fragment key={idx}>
+            <mesh
+              geometry={part.geometry}
+              castShadow
+              receiveShadow
+              onPointerDown={(e) => {
+                if (mode === 'animal') {
+                  e.stopPropagation();
+                  setAnimalPartColor(part.slot, activeColor);
+                }
+              }}
+            >
+              <meshStandardMaterial
+                color={part.color}
+                roughness={0.34}
+                metalness={0.04}
                 emissive={emissiveColor}
                 emissiveIntensity={emissiveIntensity}
                 clippingPlanes={clippingPlanes}

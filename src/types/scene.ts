@@ -1,4 +1,4 @@
-export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape' | 'bead' | 'pal' | 'flexi';
+export type CreatorMode = 'home' | 'sketch' | 'voxel' | 'shape' | 'bead' | 'pal' | 'flexi' | 'animal';
 export type VoxelSubTab = 'blocks' | 'toys';
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type NozzleLimit = 1 | 2 | 3 | 4 | 9;
@@ -272,6 +272,61 @@ export interface SketchObject extends BaseSceneObject {
   sketch: SketchData;
 }
 
+export type AnimalCategoryId = 'pets' | 'wild' | 'magic';
+export type AnimalPoseId = 'stand' | 'sit' | 'bow';
+export type AnimalPrintMode = 'standing' | 'split_flat';
+export type AnimalHeadId =
+  | 'dog_round'
+  | 'dog_snout'
+  | 'pug_squish'
+  | 'cat_cute'
+  | 'bunny_cheeks'
+  | 'fox_sleek'
+  | 'capy_chill'
+  | 'bear_round'
+  | 'dino_trex'
+  | 'dino_trike'
+  | 'unicorn_grace';
+export type AnimalEarId =
+  | 'none'
+  | 'pointy'
+  | 'floppy'
+  | 'round_bear'
+  | 'bunny_long'
+  | 'trike_frill'
+  | 'unicorn_horn';
+export type AnimalTailId =
+  | 'none'
+  | 'wag'
+  | 'curly'
+  | 'fluffy'
+  | 'nub'
+  | 'dino_long'
+  | 'dino_spiky';
+export type AnimalPropId = 'none' | 'collar' | 'crown' | 'wings' | 'scarf' | 'spikes';
+export type AnimalColorSlot = 'body' | 'head' | 'accent' | 'tail' | 'eyes' | 'prop';
+
+export interface AnimalConfig {
+  recipeId: string;
+  headId: AnimalHeadId;
+  earId: AnimalEarId;
+  tailId: AnimalTailId;
+  propId: AnimalPropId;
+  pose: AnimalPoseId;
+  printMode: AnimalPrintMode;
+  bodyLength: number; // 0.75–1.55 (e.g., dachshund vs pug)
+  chunkiness: number; // 0.8–1.35
+  scaleMm: number; // 0.7–1.4
+  tagText: string; // Optional short name on collar tag
+  tagFont?: BeadFontStyle;
+  colors: Record<AnimalColorSlot, string>;
+}
+
+export interface AnimalObject extends BaseSceneObject {
+  kind: 'animal';
+  animal: AnimalConfig;
+}
+
 export type SceneObject =
   | PrimitiveObject
   | VoxelObject
@@ -280,7 +335,8 @@ export type SceneObject =
   | SketchObject
   | BeadObject
   | PalObject
-  | FlexiObject;
+  | FlexiObject
+  | AnimalObject;
 
 export interface GalleryItem {
   id: string;

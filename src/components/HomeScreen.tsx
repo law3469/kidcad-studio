@@ -69,6 +69,16 @@ export const HomeScreen: React.FC = () => {
         onOpen: () => openStarterKit('buddy'),
       },
       {
+        id: 'animal',
+        emoji: '🐶',
+        title: 'Pets & Dinos',
+        subtitle: 'Dogs, cats, dinos & tag',
+        cardClass:
+          'border-orange-200 bg-gradient-to-br from-orange-50 to-white hover:border-[#F77F00]',
+        subClass: 'text-orange-800',
+        onOpen: () => setMode('animal'),
+      },
+      {
         id: 'flexi',
         emoji: '🐊',
         title: 'Flexi Lab',

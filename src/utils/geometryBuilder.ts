@@ -12,6 +12,7 @@ import {
 } from '../types/scene';
 import { buildBeadColoredParts } from './beadBuilder';
 import { buildPalColoredParts } from './palBuilder';
+import { buildAnimalColoredParts } from './animalBuilder';
 import { buildFlexiColoredParts } from './flexiBuilder';
 
 export interface ColoredGeometryPart {
@@ -1040,6 +1041,15 @@ export function buildWorldColoredParts(obj: SceneObject): ColoredGeometryPart[] 
 
   if (obj.kind === 'pal') {
     const parts = buildPalColoredParts(obj.pal);
+    return parts.map((p) => {
+      const g = p.geometry.clone();
+      g.applyMatrix4(matrix);
+      return { geometry: g, color: p.color };
+    });
+  }
+
+  if (obj.kind === 'animal') {
+    const parts = buildAnimalColoredParts(obj.animal);
     return parts.map((p) => {
       const g = p.geometry.clone();
       g.applyMatrix4(matrix);
