@@ -56,7 +56,7 @@ export const HomeScreen: React.FC = () => {
         id: 'bead',
         emoji: '📿',
         title: 'Bead Maker',
-        subtitle: '3 lines, stamps & holes',
+        subtitle: '3 lines & stamps',
         cardClass: 'border-rose-200 bg-gradient-to-br from-rose-50 to-white hover:border-[#E63946]',
         subClass: 'text-rose-700',
         onOpen: () => openStarterKit('bead'),
@@ -97,7 +97,7 @@ export const HomeScreen: React.FC = () => {
         id: 'keychain',
         emoji: '⭐',
         title: 'Name Keychain',
-        subtitle: 'Draw, stamps & loop',
+        subtitle: 'Draw & add loop',
         cardClass:
           'border-amber-200 bg-gradient-to-br from-amber-50 to-white hover:border-[#F77F00]',
         subClass: 'text-amber-800',
@@ -156,7 +156,7 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <div className="flex h-full w-full flex-col items-center overflow-hidden px-3 py-3 sm:px-6 sm:py-4">
-      <div className="flex h-full w-full max-w-5xl flex-col justify-between gap-3">
+      <div className="flex h-full w-full max-w-5xl flex-col gap-2.5">
         {/* Compact Action Strip (replaces the tall Hero Banner!) */}
         <div className="flex shrink-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -210,7 +210,7 @@ export const HomeScreen: React.FC = () => {
         </div>
 
         {/* My Designs — Paged Horizontal Shelf (No Vertical Scroll!) */}
-        <section className="flex min-h-0 flex-1 flex-col justify-center">
+        <section className="flex min-h-0 flex-1 flex-col justify-start pt-1">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -361,53 +361,29 @@ export const HomeScreen: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {studioPageCount > 1 && (
+          <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
+            {visibleStudios.map((s) => (
               <button
+                key={s.id}
                 type="button"
-                onClick={() => setStudioPage((p) => (p - 1 + studioPageCount) % studioPageCount)}
-                aria-label="Previous studios"
-                className="toy-btn hidden h-10 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 sm:flex"
+                onClick={s.onOpen}
+                className={`toy-btn flex h-[64px] items-center gap-2.5 rounded-2xl border-2 px-3 text-left shadow-sm transition hover:-translate-y-0.5 sm:h-[74px] sm:px-3.5 ${s.cardClass}`}
               >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-            )}
-
-            <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
-              {visibleStudios.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={s.onOpen}
-                  className={`toy-btn flex h-[64px] items-center gap-2.5 rounded-2xl border-2 px-3 text-left shadow-sm transition hover:-translate-y-0.5 sm:h-[74px] sm:px-3.5 ${s.cardClass}`}
-                >
-                  <img
-                    src={`/icons/studios/${s.id}.webp`}
-                    alt={s.title}
-                    className="h-11 w-11 shrink-0 rounded-xl border border-slate-200/80 object-cover shadow-sm sm:h-12 sm:w-12"
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate font-display text-sm font-bold leading-tight text-slate-900 sm:text-base">
-                      {s.title}
-                    </div>
-                    <div className={`truncate text-[10px] font-bold sm:text-[11px] ${s.subClass}`}>
-                      {s.subtitle}
-                    </div>
+                <img
+                  src={`/icons/studios/${s.id}.webp`}
+                  alt={s.title}
+                  className="h-11 w-11 shrink-0 rounded-xl border border-slate-200/80 object-cover shadow-sm sm:h-12 sm:w-12"
+                />
+                <div className="min-w-0">
+                  <div className="truncate font-display text-sm font-bold leading-tight text-slate-900 sm:text-base">
+                    {s.title}
                   </div>
-                </button>
-              ))}
-            </div>
-
-            {studioPageCount > 1 && (
-              <button
-                type="button"
-                onClick={() => setStudioPage((p) => (p + 1) % studioPageCount)}
-                aria-label="Next studios"
-                className="toy-btn hidden h-10 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 sm:flex"
-              >
-                <ChevronRight className="h-4 w-4" />
+                  <div className={`truncate text-[10px] font-bold sm:text-[11px] ${s.subClass}`}>
+                    {s.subtitle}
+                  </div>
+                </div>
               </button>
-            )}
+            ))}
           </div>
         </section>
       </div>

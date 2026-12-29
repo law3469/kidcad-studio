@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, CircleDot, PawPrint, PencilRuler, Shapes, Waves } from 'lucide-react';
+import { Bot, Boxes, CircleDot, PawPrint, PencilRuler, Shapes, Waves } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { HomeScreen } from './components/HomeScreen';
 import { Viewport3D } from './components/Viewport3D';
@@ -28,6 +28,8 @@ export const App: React.FC = () => {
   const toastMessage = useKidCadStore((s) => s.toastMessage);
   const objects = useKidCadStore((s) => s.objects);
   const activeProjectTitle = useKidCadStore((s) => s.activeProjectTitle);
+  const saveStatus = useKidCadStore((s) => s.saveStatus);
+  const enabledStudios = useKidCadStore((s) => s.enabledStudios);
   const syncFromCloud = useKidCadStore((s) => s.syncFromCloud);
   const autoSaveActiveProject = useKidCadStore((s) => s.autoSaveActiveProject);
 
@@ -39,14 +41,14 @@ export const App: React.FC = () => {
     void syncFromCloud();
   }, [syncFromCloud]);
 
-  // Debounced auto-save whenever design changes inside the studio
+  // Debounced auto-save whenever design is actually modified inside the studio
   useEffect(() => {
-    if (mode === 'home' || objects.length === 0) return;
+    if (mode === 'home' || objects.length === 0 || saveStatus !== 'dirty') return;
     const timer = setTimeout(() => {
       void autoSaveActiveProject();
     }, 1800);
     return () => clearTimeout(timer);
-  }, [mode, objects, activeProjectTitle, autoSaveActiveProject]);
+  }, [mode, objects, activeProjectTitle, saveStatus, autoSaveActiveProject]);
 
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#FFF9F0]">
@@ -145,36 +147,39 @@ export const App: React.FC = () => {
               {/* Fixed Bottom Navigation Bar (54px + safe-area inset) */}
               <nav
                 aria-label="Mobile creator modes"
-                className="grid min-h-[54px] shrink-0 grid-cols-6 gap-0.5 border-t border-slate-200 bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1"
+                className="flex min-h-[54px] shrink-0 items-stretch gap-0.5 overflow-x-auto border-t border-slate-200 bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1"
               >
                 {[
-                  { id: 'bead' as const, label: 'Beads', icon: CircleDot },
-                  { id: 'pal' as const, label: 'Pal', icon: Bot },
-                  { id: 'animal' as const, label: 'Pets', icon: PawPrint },
-                  { id: 'flexi' as const, label: 'Flexi', icon: Waves },
-                  { id: 'sketch' as const, label: 'Key', icon: PencilRuler },
-                  { id: 'shape' as const, label: 'CAD', icon: Shapes },
-                ].map((m) => {
-                  const Icon = m.icon;
-                  const active = mode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        setMode(m.id);
-                      }}
-                      className={`flex flex-col items-center justify-center rounded-xl text-[10px] font-extrabold transition ${
-                        active
-                          ? 'bg-sky-100 text-sky-700'
-                          : 'text-slate-500 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      <span>{m.label}</span>
-                    </button>
-                  );
-                })}
+                  { id: 'bead' as const, toggleId: 'bead' as const, label: 'Beads', icon: CircleDot },
+                  { id: 'pal' as const, toggleId: 'pal' as const, label: 'Pal', icon: Bot },
+                  { id: 'animal' as const, toggleId: 'animal' as const, label: 'Pets', icon: PawPrint },
+                  { id: 'flexi' as const, toggleId: 'flexi' as const, label: 'Flexi', icon: Waves },
+                  { id: 'sketch' as const, toggleId: 'keychain' as const, label: 'Key', icon: PencilRuler },
+                  { id: 'voxel' as const, toggleId: 'voxel' as const, label: 'Build', icon: Boxes },
+                  { id: 'shape' as const, toggleId: 'shape' as const, label: 'CAD', icon: Shapes },
+                ]
+                  .filter((m) => enabledStudios.includes(m.toggleId))
+                  .map((m) => {
+                    const Icon = m.icon;
+                    const active = mode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setMode(m.id);
+                        }}
+                        className={`flex min-w-[48px] flex-1 flex-col items-center justify-center rounded-xl px-0.5 text-[9.5px] font-extrabold transition ${
+                          active
+                            ? 'bg-sky-100 text-sky-700'
+                            : 'text-slate-500 hover:bg-slate-50'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        <span className="leading-tight">{m.label}</span>
+                      </button>
+                    );
+                  })}
               </nav>
             </div>
           </>

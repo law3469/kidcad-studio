@@ -42,7 +42,10 @@ export const TopBar: React.FC = () => {
   const [popoverOpen, setPopoverOpen] = useState(false);
   const popRef = useRef<HTMLDivElement | null>(null);
 
-  const usedCount = React.useMemo(() => getUsedColors().length, [objects, getUsedColors]);
+  const usedCount = React.useMemo(
+    () => getUsedColors().length,
+    [objects, getUsedColors, nozzleLimit, colorMode]
+  );
   const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
   const isStrict = colorMode === 'single' || colorMode === 'ams';
   const isOver = isStrict && usedCount > nozzleLimit;

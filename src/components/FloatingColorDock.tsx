@@ -20,7 +20,10 @@ export const FloatingColorDock: React.FC = () => {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
-  const usedColors = React.useMemo(() => getUsedColors(), [objects, getUsedColors]);
+  const usedColors = React.useMemo(
+    () => getUsedColors(),
+    [objects, getUsedColors, nozzleLimit, colorMode]
+  );
   const currentHex = activeColor.toUpperCase();
   const isStrict = colorMode === 'single' || colorMode === 'ams';
   const isOver = isStrict && usedColors.length > nozzleLimit;

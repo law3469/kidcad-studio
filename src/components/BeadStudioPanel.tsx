@@ -34,13 +34,13 @@ const SHAPES: { id: BeadShape; label: string; icon: React.ReactNode }[] = [
   { id: 'hex', label: 'Hex', icon: <Hexagon className="h-4 w-4" /> },
 ];
 
-const QUICK_SYMBOLS: { sym: string; label: string }[] = [
+const QUICK_SYMBOLS: { sym: string; label: string; img?: string }[] = [
   { sym: '★', label: 'Star' },
   { sym: '♥', label: 'Heart' },
   { sym: '◯', label: 'Space' },
-  { sym: '👑', label: 'Crown' },
-  { sym: '⚡', label: 'Bolt' },
-  { sym: '🐾', label: 'Paw' },
+  { sym: '👑', label: 'Crown', img: '/icons/addons/crown.webp' },
+  { sym: '⚡', label: 'Bolt', img: '/icons/pal/stamp_bolt.webp' },
+  { sym: '🐾', label: 'Paw', img: '/icons/pal/stamp_paw.webp' },
 ];
 
 function SwatchRow({
@@ -254,9 +254,18 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = () => {
                   type="button"
                   onClick={() => handleInsertSymbol(q.sym)}
                   title={`Add ${q.label} to Line ${safeActiveIdx + 1}`}
-                  className="toy-btn flex h-10 flex-col items-center justify-center rounded-xl bg-amber-50 text-[9px] font-extrabold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100"
+                  className="toy-btn flex h-11 flex-col items-center justify-center overflow-hidden rounded-xl border border-amber-200 bg-[#FFF9F0] p-0.5 text-[9px] font-extrabold text-amber-900 hover:bg-amber-100"
                 >
-                  <span className="text-sm leading-none">{q.sym}</span>
+                  {q.img ? (
+                    <img
+                      src={q.img}
+                      alt={q.label}
+                      className="h-5 w-5 shrink-0 rounded object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <span className="text-sm leading-none">{q.sym}</span>
+                  )}
                   <span className="mt-0.5 leading-none">{q.label}</span>
                 </button>
               ))}

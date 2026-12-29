@@ -102,7 +102,7 @@ export const SettingsModal: React.FC = () => {
                   key={st.id}
                   type="button"
                   onClick={() => toggleStudioEnabled(st.id)}
-                  className={`flex items-center gap-2 rounded-xl border-2 px-2 py-1.5 text-left transition ${
+                  className={`flex items-center gap-1.5 rounded-xl border-2 px-1.5 py-1.5 text-left transition ${
                     on
                       ? 'border-emerald-300 bg-emerald-50/70 text-slate-900'
                       : 'border-slate-200 bg-slate-100 text-slate-400 opacity-70'
@@ -111,9 +111,11 @@ export const SettingsModal: React.FC = () => {
                   <img
                     src={st.icon}
                     alt={st.label}
-                    className={`h-7 w-7 shrink-0 rounded-lg object-cover ${on ? '' : 'grayscale'}`}
+                    className={`h-6 w-6 shrink-0 rounded-lg object-cover ${on ? '' : 'grayscale'}`}
                   />
-                  <span className="min-w-0 flex-1 truncate text-xs font-extrabold">{st.label}</span>
+                  <span className="min-w-0 flex-1 truncate text-[11px] font-extrabold">
+                    {st.label}
+                  </span>
                   <span
                     className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                       on ? 'bg-emerald-500' : 'bg-slate-300'

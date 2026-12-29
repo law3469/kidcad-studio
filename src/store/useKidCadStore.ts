@@ -1924,6 +1924,18 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
         const first = objects[0];
         if (first.kind === 'pal') return [first.pal.colors.body.toUpperCase()];
       }
+      if (objects.every((o) => o.kind === 'bead')) {
+        const first = objects[0];
+        if (first.kind === 'bead') return [first.bead.primaryColor.toUpperCase()];
+      }
+      if (objects.every((o) => o.kind === 'flexi')) {
+        const first = objects[0];
+        if (first.kind === 'flexi') return [first.flexi.bodyColor.toUpperCase()];
+      }
+      if (objects.every((o) => o.kind === 'sketch')) {
+        const first = objects[0];
+        if (first.kind === 'sketch') return [first.sketch.baseColor.toUpperCase()];
+      }
     }
     return getUsedColorsFromObjects(objects);
   },

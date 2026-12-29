@@ -25,7 +25,12 @@ export const GalleryDrawer: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/45 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-slate-900/45 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="My Creations Gallery"
+    >
       <div className="flex h-full w-full max-w-md flex-col bg-[#FFF9F0] shadow-2xl">
         <div className="flex items-center justify-between border-b-2 border-slate-200 bg-white px-5 py-4">
           <div className="flex items-center gap-2.5">

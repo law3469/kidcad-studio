@@ -387,11 +387,15 @@ export const SketchPadCanvas: React.FC<{ tool: SketchDrawTool }> = ({ tool }) =>
             : 'bg-amber-100 text-amber-900'
         }`}
       >
-        {tool === 'brush' && '✏️ Drag on the pad to draw!'}
-        {tool === 'eraser' && '🧹 Tap a stamp or line to erase!'}
+        {tool === 'brush' && 'Drag on the pad to draw!'}
+        {tool === 'eraser' && 'Tap a stamp or line to erase!'}
         {activeStampMeta && (
-          <span>
-            Tap pad to stamp {activeStampMeta.emoji} {activeStampMeta.label} • Drag to move
+          <span className="inline-flex items-center gap-1">
+            <span>Tap pad to stamp</span>
+            <span className="inline-flex h-3.5 w-3.5 items-center justify-center">
+              {activeStampMeta.icon}
+            </span>
+            <span>{activeStampMeta.label} • Drag to move</span>
           </span>
         )}
       </div>
