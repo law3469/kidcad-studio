@@ -188,8 +188,8 @@ export function analyzePrintability(
   const isFloating = safeMinY > 0.6;
 
   let supportLevel: SupportLevel = 'none';
-  if (overhangAreaMm2 > 55 || overhangPct > 7) supportLevel = 'recommended';
-  else if (overhangAreaMm2 > 18 || overhangPct > 2.5) supportLevel = 'light';
+  if (overhangAreaMm2 > 85 || overhangPct > 8.5) supportLevel = 'recommended';
+  else if (overhangAreaMm2 > 28 || overhangPct > 4.0) supportLevel = 'light';
 
   const footprintRadius = Math.sqrt(Math.max(1, bedContactAreaMm2));
   const needsBrim = heightMm > 26 && (bedContactAreaMm2 < 160 || heightMm / footprintRadius > 2.4);

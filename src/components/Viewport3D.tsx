@@ -969,7 +969,7 @@ export const Viewport3D: React.FC = () => {
       {/* Live Print Check Status Pill */}
       {showPrintCheck && printReport && viewMode === '3d' && (
         <div
-          className={`pointer-events-auto absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-2xl px-3 py-1.5 text-[11px] font-extrabold shadow-lg ring-1 backdrop-blur ${
+          className={`pointer-events-auto absolute bottom-10 left-1/2 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-2xl px-3 py-1.5 text-[11px] font-extrabold shadow-lg ring-1 backdrop-blur sm:bottom-3 ${
             printReport.isFloating || printReport.supportLevel === 'recommended'
               ? 'bg-orange-50/95 text-orange-950 ring-orange-300'
               : printReport.supportLevel === 'light'
@@ -991,6 +991,8 @@ export const Viewport3D: React.FC = () => {
               ? `Floating ${printReport.minY}mm above bed`
               : printReport.supportLevel === 'none'
               ? 'Support-Free! Ready to print'
+              : printReport.supportLevel === 'light'
+              ? `${printReport.overhangPct}% minor overhang • Supports Optional`
               : `${printReport.overhangPct}% overhang >45° • ${
                   printReport.needsBrim ? 'Supports + Brim' : 'Needs Supports'
                 }`}
