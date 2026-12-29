@@ -906,12 +906,12 @@ export const Viewport3D: React.FC = () => {
         </div>
       )}
 
-      {/* Friendly Bounds Warning Banner */}
+      {/* Friendly Bounds Warning Banner (keeps clear of right FAB stack on mobile!) */}
       {stats.outOfBounds && (
-        <div className="pointer-events-auto absolute left-1/2 top-14 z-20 flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-red-300 bg-red-50/95 px-3.5 py-2 shadow-lg backdrop-blur">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold text-red-700">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>Too big for {bed.name}!</span>
+        <div className="pointer-events-auto absolute left-3 right-[60px] top-[58px] z-20 flex max-w-md flex-wrap items-center justify-center gap-1.5 rounded-2xl border-2 border-red-300 bg-red-50/95 px-3 py-1.5 shadow-lg backdrop-blur md:left-1/2 md:right-auto md:top-14 md:w-auto md:-translate-x-1/2 md:gap-2 md:px-3.5 md:py-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-red-700 md:text-xs">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4" />
+            <span>Too big for {bed.shortName}!</span>
           </div>
           <button
             type="button"

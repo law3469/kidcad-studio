@@ -175,9 +175,9 @@ export const App: React.FC = () => {
           </>
         )}
 
-        {/* Friendly Toast Banner (positioned clear of top utility pills AND bottom dock!) */}
+        {/* Friendly Toast Banner (clear of top utility pills, right FABs, AND bottom dock!) */}
         {toastMessage && (
-          <div className="pointer-events-none fixed left-1/2 top-[112px] z-[60] max-w-[calc(100%-32px)] -translate-x-1/2 truncate rounded-2xl bg-slate-900/90 px-4 py-2 text-xs font-extrabold text-white shadow-xl backdrop-blur md:top-auto md:bottom-[72px] md:text-sm">
+          <div className="pointer-events-none fixed bottom-[350px] left-1/2 z-[60] max-w-[calc(100%-32px)] -translate-x-1/2 truncate rounded-2xl bg-slate-900/90 px-4 py-2 text-xs font-extrabold text-white shadow-xl backdrop-blur md:bottom-[72px] md:text-sm">
             {toastMessage}
           </div>
         )}

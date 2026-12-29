@@ -439,8 +439,8 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     const nextColorMode: MultiColorMode = nextLimit > 1 ? 'ams' : 'parts';
     set({ bedId, nozzleLimit: nextLimit, colorMode: nextColorMode });
     get().showToast(
-      `${preset.name}: defaulted to ${nextLimit} nozzle${nextLimit > 1 ? 's' : ''} (${
-        nextLimit > 1 ? 'Multi-color AMS' : 'Separate Parts / Layers'
+      `${preset.shortName}: ${nextLimit}N (${
+        nextLimit > 1 ? 'Multi-Nozzle' : 'Parts / Layers'
       })`
     );
   },

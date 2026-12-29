@@ -82,7 +82,7 @@ export const HomeScreen: React.FC = () => {
         id: 'keychain',
         emoji: '⭐',
         title: 'Name Keychain',
-        subtitle: '2D draw, stamps & loop',
+        subtitle: 'Draw, stamps & loop',
         cardClass:
           'border-amber-200 bg-gradient-to-br from-amber-50 to-white hover:border-[#F77F00]',
         subClass: 'text-amber-800',
@@ -149,18 +149,18 @@ export const HomeScreen: React.FC = () => {
               My Designs {gallery.length > 0 && `(${gallery.length})`}
             </h2>
             <span
-              className="hidden items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-slate-600 shadow-sm ring-1 ring-slate-200 sm:inline-flex"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-slate-600 shadow-sm ring-1 ring-slate-200"
               title={cloudSyncState === 'cloud' ? 'Synced with Cloudflare D1' : 'Auto-saved locally'}
             >
               {cloudSyncState === 'cloud' ? (
                 <>
                   <Cloud className="h-3 w-3 text-emerald-500" />
-                  Cloud
+                  <span className="hidden sm:inline">Cloud</span>
                 </>
               ) : (
                 <>
                   <HardDrive className="h-3 w-3 text-sky-500" />
-                  Local
+                  <span className="hidden sm:inline">Local</span>
                 </>
               )}
             </span>
