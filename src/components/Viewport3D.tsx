@@ -19,6 +19,7 @@ import { buildBeadColoredParts } from '../utils/beadBuilder';
 import { buildPalColoredParts } from '../utils/palBuilder';
 import { buildAnimalColoredParts } from '../utils/animalBuilder';
 import { buildFlexiSegments, FlexiSegmentRender } from '../utils/flexiBuilder';
+import { getImportedGeometry } from '../utils/cadImport';
 import { useKidCadStore } from '../store/useKidCadStore';
 import { BED_PRESETS, VOXEL_SIZE_MM } from '../utils/constants';
 import {
@@ -161,7 +162,9 @@ const SceneObjectMesh: React.FC<{
 
   // Build geometries memoized cleanly
   const singleGeo = useMemo(() => {
-    if (obj.kind === 'primitive') return buildPrimitiveGeometry(obj.primitiveType, obj.text);
+    if (obj.kind === 'primitive')
+      return buildPrimitiveGeometry(obj.primitiveType, obj.text, obj.bevelMm);
+    if (obj.kind === 'imported') return getImportedGeometry(obj.meshId)?.clone() ?? null;
     if (obj.kind === 'voxel') return buildVoxelGeometry(obj.voxelKind, obj.voxelSize);
     if (obj.kind === 'toy_part') return buildToyPartGeometry(obj.partKind);
     if (obj.kind === 'csg_group') return buildCsgGroupGeometry(obj);
@@ -170,6 +173,8 @@ const SceneObjectMesh: React.FC<{
     obj.kind,
     obj.kind === 'primitive' ? obj.primitiveType : null,
     obj.kind === 'primitive' ? obj.text : null,
+    obj.kind === 'primitive' ? obj.bevelMm ?? 0 : null,
+    obj.kind === 'imported' ? obj.meshId : null,
     obj.kind === 'voxel' ? obj.voxelKind : null,
     obj.kind === 'voxel' ? obj.voxelSize : null,
     obj.kind === 'toy_part' ? obj.partKind : null,

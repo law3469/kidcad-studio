@@ -237,6 +237,7 @@ interface KidCadState {
   // Scene actions
   selectObject: (id: string | null, additive?: boolean) => void;
   addPrimitive: (type: PrimitiveType, text?: string) => void;
+  addImportedObject: (format: 'svg' | 'stl', sourceName: string, meshId: string) => void;
   updateObject: (id: string, patch: Partial<SceneObject>, skipHistory?: boolean) => void;
   deleteSelected: () => void;
   duplicateSelected: () => void;
@@ -750,6 +751,32 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
       selectedIds: [newObj.id],
       pendingAutoDrop: s.pendingAutoDrop + 1,
     }));
+  },
+
+  addImportedObject: (format, sourceName, meshId) => {
+    get().pushHistory();
+    const { activeColor } = get();
+    const cleanLabel = sourceName.replace(/\.(svg|stl)$/i, '').slice(0, 24) || format.toUpperCase();
+    const newObj: SceneObject = {
+      id: genId(format),
+      name: `${cleanLabel} (${format.toUpperCase()})`,
+      kind: 'imported',
+      meshId,
+      sourceFormat: format,
+      sourceName,
+      color: activeColor,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      isHole: false,
+    };
+    if (get().soundEnabled) sfx.success();
+    set((s) => ({
+      objects: [...s.objects, newObj],
+      selectedIds: [newObj.id],
+      saveStatus: 'dirty',
+    }));
+    get().showToast(`Imported ${sourceName}!`);
   },
 
   updateObject: (id, patch, skipHistory = false) => {

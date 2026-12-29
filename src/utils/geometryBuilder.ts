@@ -14,6 +14,7 @@ import { buildBeadColoredParts } from './beadBuilder';
 import { buildPalColoredParts } from './palBuilder';
 import { buildAnimalColoredParts } from './animalBuilder';
 import { buildFlexiColoredParts } from './flexiBuilder';
+import { getImportedGeometry } from './cadImport';
 
 export interface ColoredGeometryPart {
   geometry: THREE.BufferGeometry;
@@ -243,15 +244,54 @@ export function createBlockTextGeometry(
  */
 export function buildPrimitiveGeometry(
   type: PrimitiveType,
-  text?: string
+  text?: string,
+  bevelMm = 0
 ): THREE.BufferGeometry {
+  const bv = Math.max(0, Math.min(3, bevelMm || 0));
   switch (type) {
-    case 'box':
-      return normalizeGeometry(new THREE.BoxGeometry(20, 20, 20));
+    case 'box': {
+      if (bv <= 0.05) return normalizeGeometry(new THREE.BoxGeometry(20, 20, 20));
+      const half = 10 - bv;
+      const r = bv * 0.9;
+      const s = new THREE.Shape();
+      s.moveTo(-half + r, -half);
+      s.lineTo(half - r, -half);
+      s.quadraticCurveTo(half, -half, half, -half + r);
+      s.lineTo(half, half - r);
+      s.quadraticCurveTo(half, half, half - r, half);
+      s.lineTo(-half + r, half);
+      s.quadraticCurveTo(-half, half, -half, half - r);
+      s.lineTo(-half, -half + r);
+      s.quadraticCurveTo(-half, -half, -half + r, -half);
+      const g = new THREE.ExtrudeGeometry(s, {
+        depth: Math.max(2, 20 - bv * 2),
+        bevelEnabled: true,
+        bevelThickness: bv,
+        bevelSize: bv,
+        bevelSegments: 3,
+        curveSegments: 8,
+      });
+      g.center();
+      return normalizeGeometry(g);
+    }
     case 'sphere':
       return normalizeGeometry(new THREE.SphereGeometry(10, 28, 20));
-    case 'cylinder':
-      return normalizeGeometry(new THREE.CylinderGeometry(10, 10, 20, 28));
+    case 'cylinder': {
+      if (bv <= 0.05) return normalizeGeometry(new THREE.CylinderGeometry(10, 10, 20, 28));
+      const s = new THREE.Shape();
+      s.absarc(0, 0, Math.max(2, 10 - bv), 0, Math.PI * 2, false);
+      const g = new THREE.ExtrudeGeometry(s, {
+        depth: Math.max(2, 20 - bv * 2),
+        bevelEnabled: true,
+        bevelThickness: bv,
+        bevelSize: bv,
+        bevelSegments: 3,
+        curveSegments: 28,
+      });
+      g.rotateX(-Math.PI / 2);
+      g.center();
+      return normalizeGeometry(g);
+    }
     case 'cone':
       return normalizeGeometry(new THREE.ConeGeometry(10, 22, 28));
     case 'torus':
@@ -263,9 +303,9 @@ export function buildPrimitiveGeometry(
       const geo = new THREE.ExtrudeGeometry(shape, {
         depth: 6,
         bevelEnabled: true,
-        bevelThickness: 0.6,
-        bevelSize: 0.5,
-        bevelSegments: 2,
+        bevelThickness: Math.max(0.6, bv),
+        bevelSize: Math.max(0.5, bv * 0.8),
+        bevelSegments: bv > 0.5 ? 3 : 2,
       });
       geo.rotateX(-Math.PI / 2);
       geo.center();
@@ -950,7 +990,7 @@ export function buildCsgGroupGeometry(group: CsgGroupObject): THREE.BufferGeomet
   const makeBrush = (child: SceneObject): Brush | null => {
     let geo: THREE.BufferGeometry | null = null;
     if (child.kind === 'primitive') {
-      geo = buildPrimitiveGeometry(child.primitiveType, child.text);
+      geo = buildPrimitiveGeometry(child.primitiveType, child.text, child.bevelMm);
     } else if (child.kind === 'csg_group') {
       geo = buildCsgGroupGeometry(child);
     } else if (child.kind === 'voxel') {
@@ -995,7 +1035,7 @@ export function buildCsgGroupGeometry(group: CsgGroupObject): THREE.BufferGeomet
     const fallback: THREE.BufferGeometry[] = [];
     for (const ch of solids) {
       if (ch.kind === 'primitive') {
-        const g = buildPrimitiveGeometry(ch.primitiveType, ch.text);
+        const g = buildPrimitiveGeometry(ch.primitiveType, ch.text, ch.bevelMm);
         const m = new THREE.Matrix4().compose(
           new THREE.Vector3(...ch.position),
           new THREE.Quaternion().setFromEuler(new THREE.Euler(...ch.rotation)),
@@ -1068,7 +1108,11 @@ export function buildWorldColoredParts(obj: SceneObject): ColoredGeometryPart[] 
 
   let localGeo: THREE.BufferGeometry;
   if (obj.kind === 'primitive') {
-    localGeo = buildPrimitiveGeometry(obj.primitiveType, obj.text);
+    localGeo = buildPrimitiveGeometry(obj.primitiveType, obj.text, obj.bevelMm);
+  } else if (obj.kind === 'imported') {
+    const cached = getImportedGeometry(obj.meshId);
+    if (!cached) return [];
+    localGeo = cached.clone();
   } else if (obj.kind === 'voxel') {
     localGeo = buildVoxelGeometry(obj.voxelKind, obj.voxelSize);
   } else if (obj.kind === 'toy_part') {

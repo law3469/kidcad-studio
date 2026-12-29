@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Box,
   CheckSquare,
@@ -18,9 +18,16 @@ import {
   Triangle,
   Type,
   Ungroup,
+  Upload,
 } from 'lucide-react';
 import { useKidCadStore } from '../store/useKidCadStore';
 import { PrimitiveType } from '../types/scene';
+import { BED_PRESETS } from '../utils/constants';
+import {
+  importStlToGeometry,
+  importSvgToGeometry,
+  registerImportedGeometry,
+} from '../utils/cadImport';
 import { AddonsStrip } from './AddonsStrip';
 import { EditorPageDef, PagedCardShell } from './PagedCardShell';
 
@@ -52,9 +59,43 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = () => {
   const ungroupSelectedCsg = useKidCadStore((s) => s.ungroupSelectedCsg);
   const duplicateSelected = useKidCadStore((s) => s.duplicateSelected);
   const deleteSelected = useKidCadStore((s) => s.deleteSelected);
+  const addImportedObject = useKidCadStore((s) => s.addImportedObject);
+  const bedId = useKidCadStore((s) => s.bedId);
+  const showToast = useKidCadStore((s) => s.showToast);
 
   const [page, setPage] = useState<ShapePage>('add');
   const [customText, setCustomText] = useState('HI!');
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleCadFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
+    const maxDim = Math.round(Math.min(bed.width, bed.depth) * 0.68);
+    const lower = file.name.toLowerCase();
+    try {
+      if (lower.endsWith('.svg')) {
+        const text = await file.text();
+        const geo = importSvgToGeometry(text, Math.min(60, maxDim), 6);
+        if (!geo) return showToast('Could not find shapes in that SVG.');
+        const meshId = `svg_${Date.now()}`;
+        registerImportedGeometry(meshId, geo);
+        addImportedObject('svg', file.name, meshId);
+      } else if (lower.endsWith('.stl')) {
+        const buf = await file.arrayBuffer();
+        const geo = importStlToGeometry(buf, Math.min(72, maxDim));
+        if (!geo) return showToast('Could not read triangles from that STL.');
+        const meshId = `stl_${Date.now()}`;
+        registerImportedGeometry(meshId, geo);
+        addImportedObject('stl', file.name, meshId);
+      } else {
+        showToast('Pick an .svg or .stl file.');
+      }
+    } catch {
+      showToast('Import failed — try another SVG or STL.');
+    }
+  };
 
   const selectedObjs = objects.filter((o) => selectedIds.includes(o.id));
   const anyHole = selectedObjs.some((o) => o.isHole);
@@ -175,15 +216,31 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = () => {
               value={customText}
               onChange={(e) => setCustomText(e.target.value)}
               placeholder="3D Text..."
-              className="h-8 flex-1 rounded-xl border-2 border-slate-200 bg-slate-50 px-2.5 font-display text-xs font-bold uppercase text-slate-800 outline-none focus:border-sky-400"
+              className="h-8 min-w-0 flex-1 rounded-xl border-2 border-slate-200 bg-slate-50 px-2.5 font-display text-xs font-bold uppercase text-slate-800 outline-none focus:border-sky-400"
             />
             <button
               type="button"
               onClick={() => addPrimitive('text', customText || 'HI!')}
-              className="toy-btn h-8 rounded-xl bg-[#2B7DE9] px-3 text-[11px] font-extrabold text-white shadow-sm hover:bg-sky-600"
+              className="toy-btn h-8 shrink-0 rounded-xl bg-[#2B7DE9] px-2.5 text-[11px] font-extrabold text-white shadow-sm hover:bg-sky-600"
             >
               + Text
             </button>
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              title="Import .svg logo (2D to 3D) or .stl model"
+              className="toy-btn flex h-8 shrink-0 items-center gap-1 rounded-xl bg-purple-100 px-2.5 text-[10.5px] font-extrabold text-purple-900 hover:bg-purple-200"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              SVG/STL
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".svg,.stl,image/svg+xml"
+              className="hidden"
+              onChange={handleCadFileImport}
+            />
           </div>
           <div className="hidden md:block">
             <AddonsStrip />
@@ -336,6 +393,30 @@ export const ShapeLabPanel: React.FC<{ onSubTabChange?: () => void }> = () => {
                   </label>
                 ))}
               </div>
+              {selectedObjs[0].kind === 'primitive' &&
+                ['box', 'cylinder', 'star'].includes(selectedObjs[0].primitiveType) && (
+                  <label className="block pt-0.5">
+                    <div className="flex justify-between text-[10px] font-extrabold text-slate-600">
+                      <span>Roundness (Bevel)</span>
+                      <span>{(selectedObjs[0].bevelMm ?? 0).toFixed(1)} mm</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={3}
+                      step={0.5}
+                      value={selectedObjs[0].bevelMm ?? 0}
+                      onChange={(e) =>
+                        useKidCadStore.getState().updateObject(
+                          selectedObjs[0].id,
+                          { bevelMm: Number(e.target.value) } as any,
+                          true
+                        )
+                      }
+                      className="w-full accent-[#7B2CBF]"
+                    />
+                  </label>
+                )}
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-3 text-center text-[11px] font-bold text-slate-500">

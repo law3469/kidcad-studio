@@ -126,6 +126,7 @@ export interface PrimitiveObject extends BaseSceneObject {
   kind: 'primitive';
   primitiveType: PrimitiveType;
   text?: string;
+  bevelMm?: number; // 0–3 mm rounded edge bevel
 }
 
 export interface VoxelObject extends BaseSceneObject {
@@ -327,6 +328,13 @@ export interface AnimalObject extends BaseSceneObject {
   animal: AnimalConfig;
 }
 
+export interface ImportedMeshObject extends BaseSceneObject {
+  kind: 'imported';
+  meshId: string;
+  sourceFormat: 'svg' | 'stl';
+  sourceName: string;
+}
+
 export type SceneObject =
   | PrimitiveObject
   | VoxelObject
@@ -336,7 +344,8 @@ export type SceneObject =
   | BeadObject
   | PalObject
   | FlexiObject
-  | AnimalObject;
+  | AnimalObject
+  | ImportedMeshObject;
 
 export interface GalleryItem {
   id: string;
