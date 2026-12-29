@@ -345,6 +345,12 @@ const SceneObjectMesh: React.FC<{
               castShadow
               receiveShadow
               onPointerDown={(e) => {
+                const st = useKidCadStore.getState();
+                if (st.supportPlacementMode && e.point) {
+                  e.stopPropagation();
+                  st.addManualSupport(e.point.x, e.point.y, e.point.z);
+                  return;
+                }
                 if (mode === 'pal') {
                   e.stopPropagation();
                   setPalPartColor(singleColorPet ? 'body' : part.slot, activeColor);
@@ -383,6 +389,12 @@ const SceneObjectMesh: React.FC<{
               castShadow
               receiveShadow
               onPointerDown={(e) => {
+                const st = useKidCadStore.getState();
+                if (st.supportPlacementMode && e.point) {
+                  e.stopPropagation();
+                  st.addManualSupport(e.point.x, e.point.y, e.point.z);
+                  return;
+                }
                 if (mode === 'animal') {
                   e.stopPropagation();
                   setAnimalPartColor(singleColorPet ? 'body' : part.slot, activeColor);
