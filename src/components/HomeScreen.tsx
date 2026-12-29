@@ -210,7 +210,7 @@ export const HomeScreen: React.FC = () => {
         </div>
 
         {/* My Designs — Paged Horizontal Shelf (No Vertical Scroll!) */}
-        <section className="flex min-h-0 flex-1 flex-col justify-start pt-1">
+        <section className="flex shrink-0 flex-col justify-start pt-1">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -361,7 +361,7 @@ export const HomeScreen: React.FC = () => {
             )}
           </div>
 
-          <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
+          <div className="grid min-h-[136px] min-w-0 grid-cols-2 content-start gap-2 sm:min-h-[158px] sm:grid-cols-3 sm:gap-2.5">
             {visibleStudios.map((s) => (
               <button
                 key={s.id}

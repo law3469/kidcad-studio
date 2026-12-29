@@ -65,7 +65,8 @@ const FlexiAnimatedGroup: React.FC<{
   emissiveIntensity: number;
   clippingPlanes: THREE.Plane[] | undefined;
   viewMode: '3d' | '2d';
-}> = ({ segments, wiggle, emissiveColor, emissiveIntensity, clippingPlanes, viewMode }) => {
+  singleColor?: string;
+}> = ({ segments, wiggle, emissiveColor, emissiveIntensity, clippingPlanes, viewMode, singleColor }) => {
   const segRefs = useRef<(THREE.Group | null)[]>([]);
 
   useFrame(({ clock }) => {
@@ -96,8 +97,8 @@ const FlexiAnimatedGroup: React.FC<{
         >
           <mesh geometry={seg.bodyGeo} castShadow receiveShadow>
             <meshStandardMaterial
-              color={seg.bodyColor}
-              roughness={0.38}
+              color={singleColor ?? seg.bodyColor}
+              roughness={singleColor ? 0.56 : 0.38}
               metalness={0.05}
               emissive={emissiveColor}
               emissiveIntensity={emissiveIntensity}
@@ -109,8 +110,8 @@ const FlexiAnimatedGroup: React.FC<{
           {seg.accentGeo && (
             <mesh geometry={seg.accentGeo} castShadow receiveShadow>
               <meshStandardMaterial
-                color={seg.accentColor}
-                roughness={0.36}
+                color={singleColor ?? seg.accentColor}
+                roughness={singleColor ? 0.68 : 0.36}
                 metalness={0.05}
                 emissive={emissiveColor}
                 emissiveIntensity={emissiveIntensity}
@@ -323,6 +324,7 @@ const SceneObjectMesh: React.FC<{
           emissiveIntensity={emissiveIntensity}
           clippingPlanes={clippingPlanes}
           viewMode={viewMode}
+          singleColor={singleColorPet ? obj.flexi.bodyColor : undefined}
         />
       ) : obj.kind === 'pal' ? (
         palParts.map((part, idx) => (
@@ -397,12 +399,15 @@ const SceneObjectMesh: React.FC<{
           );
         })
       ) : obj.kind === 'sketch' || obj.kind === 'bead' ? (
-        (obj.kind === 'bead' ? beadParts : sketchParts).map((part, idx) => (
+        (obj.kind === 'bead' ? beadParts : sketchParts).map((part, idx) => {
+          const singleHex =
+            obj.kind === 'bead' ? obj.bead.primaryColor : obj.sketch.baseColor;
+          return (
           <React.Fragment key={idx}>
             <mesh geometry={part.geometry} castShadow receiveShadow>
               <meshStandardMaterial
-                color={part.color}
-                roughness={0.38}
+                color={singleColorPet ? singleHex : part.color}
+                roughness={singleColorPet ? (idx === 0 ? 0.56 : 0.68) : 0.38}
                 metalness={0.05}
                 emissive={emissiveColor}
                 emissiveIntensity={emissiveIntensity}
@@ -418,7 +423,8 @@ const SceneObjectMesh: React.FC<{
               </lineSegments>
             )}
           </React.Fragment>
-        ))
+          );
+        })
       ) : singleGeo ? (
         <mesh geometry={singleGeo} castShadow receiveShadow>
           {obj.isHole ? (

@@ -34,10 +34,10 @@ const SHAPES: { id: BeadShape; label: string; icon: React.ReactNode }[] = [
   { id: 'hex', label: 'Hex', icon: <Hexagon className="h-4 w-4" /> },
 ];
 
-const QUICK_SYMBOLS: { sym: string; label: string; img?: string }[] = [
-  { sym: '★', label: 'Star' },
-  { sym: '♥', label: 'Heart' },
-  { sym: '◯', label: 'Space' },
+const QUICK_SYMBOLS: { sym: string; label: string; img?: string; icon?: React.ReactNode }[] = [
+  { sym: '★', label: 'Star', icon: <Star className="h-4 w-4 fill-amber-400 text-amber-500" /> },
+  { sym: '♥', label: 'Heart', icon: <Heart className="h-4 w-4 fill-rose-400 text-rose-500" /> },
+  { sym: '◯', label: 'Space', icon: <Circle className="h-4 w-4 text-slate-400" /> },
   { sym: '👑', label: 'Crown', img: '/icons/addons/crown.webp' },
   { sym: '⚡', label: 'Bolt', img: '/icons/pal/stamp_bolt.webp' },
   { sym: '🐾', label: 'Paw', img: '/icons/pal/stamp_paw.webp' },
@@ -264,7 +264,7 @@ export const BeadStudioPanel: React.FC<{ compact?: boolean }> = () => {
                       loading="lazy"
                     />
                   ) : (
-                    <span className="text-sm leading-none">{q.sym}</span>
+                    <span className="flex h-5 w-5 items-center justify-center">{q.icon}</span>
                   )}
                   <span className="mt-0.5 leading-none">{q.label}</span>
                 </button>

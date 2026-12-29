@@ -710,7 +710,13 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     if (get().soundEnabled) sfx.click();
     const enabledStudios = [...AGE_MODE_PRESETS[ageMode]];
     saveSettings(ageMode, enabledStudios);
+    const curMode = get().mode;
+    const toggleForMode = curMode === 'sketch' ? 'keychain' : curMode;
     set({ ageMode, enabledStudios });
+    if (curMode !== 'home' && !enabledStudios.includes(toggleForMode as StudioToggleId)) {
+      const fallback = enabledStudios[0];
+      get().setMode(fallback === 'keychain' ? 'sketch' : (fallback as CreatorMode));
+    }
     const label = ageMode === 'little' ? 'Little (5–7)' : ageMode === 'builder' ? 'Builder (8–10)' : 'Pro / Parent (11+)';
     get().showToast(`Switched to ${label} mode!`);
   },
@@ -725,7 +731,13 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     const next = exists ? cur.filter((id) => id !== studioId) : [...cur, studioId];
     saveSettings(get().ageMode, next);
     if (get().soundEnabled) sfx.click();
+    const curMode = get().mode;
+    const toggleForMode = curMode === 'sketch' ? 'keychain' : curMode;
     set({ enabledStudios: next });
+    if (curMode !== 'home' && !next.includes(toggleForMode as StudioToggleId)) {
+      const fallback = next[0];
+      get().setMode(fallback === 'keychain' ? 'sketch' : (fallback as CreatorMode));
+    }
   },
 
   setClearConfirmOpen: (open) => set({ clearConfirmOpen: open }),
@@ -1654,7 +1666,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
         past: [],
         future: [],
         workplaneY: 0,
-        saveStatus: 'dirty',
+        saveStatus: 'saved',
       });
       get().syncFlexiToScene();
       return;
@@ -1670,7 +1682,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
         past: [],
         future: [],
         workplaneY: 0,
-        saveStatus: 'dirty',
+        saveStatus: 'saved',
       });
       get().syncPalToScene();
       return;
@@ -1686,7 +1698,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
         past: [],
         future: [],
         workplaneY: 0,
-        saveStatus: 'dirty',
+        saveStatus: 'saved',
       });
       get().syncBeadToScene();
       return;
@@ -1703,7 +1715,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
         past: [],
         future: [],
         workplaneY: 0,
-        saveStatus: 'dirty',
+        saveStatus: 'saved',
       });
       get().syncSketchToScene();
       return;

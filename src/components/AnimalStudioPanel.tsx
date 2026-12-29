@@ -197,7 +197,7 @@ export const AnimalStudioPanel: React.FC = () => {
                 key={r.id}
                 type="button"
                 onClick={() => applyAnimalRecipe(r.id)}
-                className={`toy-btn flex h-14 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[10px] font-extrabold transition ${
+                className={`toy-btn flex h-[50px] flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
                   animal.recipeId === r.id
                     ? 'border-[#F77F00] bg-orange-50 text-[#C25E00] shadow-sm ring-2 ring-[#F77F00]/40'
                     : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-orange-300'
@@ -206,7 +206,7 @@ export const AnimalStudioPanel: React.FC = () => {
                 <img
                   src={`/icons/pets/${r.id}.webp`}
                   alt={r.name}
-                  className="h-9 w-9 rounded-lg object-cover"
+                  className="h-8 w-8 shrink-0 rounded-md object-cover"
                   loading="lazy"
                 />
                 <span className="mt-0.5 truncate leading-none">{r.name}</span>
