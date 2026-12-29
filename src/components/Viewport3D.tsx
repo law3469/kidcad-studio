@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { FloatingColorDock } from './FloatingColorDock';
 import { computeLayerPlan } from '../utils/layerPlan';
+import { analyzePrintability } from '../utils/printabilityCheck';
 import { buildBeadColoredParts } from '../utils/beadBuilder';
 import { buildPalColoredParts } from '../utils/palBuilder';
 import { buildAnimalColoredParts } from '../utils/animalBuilder';
@@ -755,6 +756,8 @@ const SceneController: React.FC<{
         />
       )}
 
+      <OverhangOverlay />
+
       <OrbitControls
         ref={orbitRef}
         makeDefault
@@ -769,6 +772,38 @@ const SceneController: React.FC<{
   );
 };
 
+const OverhangOverlay: React.FC = () => {
+  const showPrintCheck = useKidCadStore((s) => s.showPrintCheck);
+  const objects = useKidCadStore((s) => s.objects);
+  const bedId = useKidCadStore((s) => s.bedId);
+  const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
+
+  const overlayGeo = useMemo(() => {
+    if (!showPrintCheck || objects.length === 0) return null;
+    return analyzePrintability(objects, bed, true).overhangGeometry;
+  }, [showPrintCheck, objects, bed]);
+
+  useEffect(() => {
+    return () => {
+      overlayGeo?.dispose();
+    };
+  }, [overlayGeo]);
+
+  if (!showPrintCheck || !overlayGeo) return null;
+
+  return (
+    <mesh geometry={overlayGeo} renderOrder={20}>
+      <meshBasicMaterial
+        color="#FF4D00"
+        transparent
+        opacity={0.72}
+        side={THREE.DoubleSide}
+        depthWrite={false}
+      />
+    </mesh>
+  );
+};
+
 export const Viewport3D: React.FC = () => {
   const objectRefs = useRef<Record<string, THREE.Group | null>>({});
   const objects = useKidCadStore((s) => s.objects);
@@ -778,6 +813,8 @@ export const Viewport3D: React.FC = () => {
   const setViewMode = useKidCadStore((s) => s.setViewMode);
   const sliceHeightMm = useKidCadStore((s) => s.sliceHeightMm);
   const setSliceHeightMm = useKidCadStore((s) => s.setSliceHeightMm);
+  const showPrintCheck = useKidCadStore((s) => s.showPrintCheck);
+  const togglePrintCheck = useKidCadStore((s) => s.togglePrintCheck);
   const requestShrinkToFit = useKidCadStore((s) => s.requestShrinkToFit);
   const past = useKidCadStore((s) => s.past);
   const future = useKidCadStore((s) => s.future);
@@ -790,6 +827,10 @@ export const Viewport3D: React.FC = () => {
   const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
 
   const stats = useMemo(() => computePrintStats(objects, bed), [objects, bed]);
+  const printReport = useMemo(() => {
+    if (!showPrintCheck || objects.length === 0) return null;
+    return analyzePrintability(objects, bed, false).report;
+  }, [showPrintCheck, objects, bed]);
   const layerPlan = useMemo(
     () => computeLayerPlan(objects, nozzleLimit),
     [objects, nozzleLimit]
@@ -896,6 +937,20 @@ export const Viewport3D: React.FC = () => {
 
         <button
           type="button"
+          onClick={togglePrintCheck}
+          aria-label="Toggle 45 degree overhang print check"
+          title="Check overhangs (>45°) and bed contact"
+          className={`toy-btn flex h-[42px] w-[42px] items-center justify-center rounded-2xl text-[11px] font-black shadow-lg ring-1 ring-slate-900/10 backdrop-blur ${
+            showPrintCheck
+              ? 'bg-[#FF4D00] text-white'
+              : 'bg-white/95 text-slate-800'
+          }`}
+        >
+          45°
+        </button>
+
+        <button
+          type="button"
           onClick={undo}
           disabled={past.length === 0}
           aria-label="Undo"
@@ -905,6 +960,47 @@ export const Viewport3D: React.FC = () => {
           <Undo2 className="h-4.5 w-4.5" />
         </button>
       </div>
+
+      {/* Live Print Check Status Pill */}
+      {showPrintCheck && printReport && viewMode === '3d' && (
+        <div
+          className={`pointer-events-auto absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-2xl px-3 py-1.5 text-[11px] font-extrabold shadow-lg ring-1 backdrop-blur ${
+            printReport.isFloating || printReport.supportLevel === 'recommended'
+              ? 'bg-orange-50/95 text-orange-950 ring-orange-300'
+              : printReport.supportLevel === 'light'
+              ? 'bg-amber-50/95 text-amber-950 ring-amber-300'
+              : 'bg-emerald-50/95 text-emerald-950 ring-emerald-300'
+          }`}
+        >
+          <span
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+              printReport.isFloating || printReport.supportLevel === 'recommended'
+                ? 'bg-[#FF4D00]'
+                : printReport.supportLevel === 'light'
+                ? 'bg-amber-500'
+                : 'bg-emerald-500'
+            }`}
+          />
+          <span className="truncate">
+            {printReport.isFloating
+              ? `Floating ${printReport.minY}mm above bed`
+              : printReport.supportLevel === 'none'
+              ? 'Support-Free! Ready to print'
+              : `${printReport.overhangPct}% overhang >45° • ${
+                  printReport.needsBrim ? 'Supports + Brim' : 'Needs Supports'
+                }`}
+          </span>
+          {printReport.isFloating && (
+            <button
+              type="button"
+              onClick={requestAutoDrop}
+              className="shrink-0 rounded-lg bg-orange-600 px-2 py-0.5 text-[10px] font-black text-white"
+            >
+              Drop
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Live Layer Slice Slider (shown in 2D Layers mode whenever objects exist) */}
       {viewMode === '2d' && layerPlan.maxHeightMm > 0 && (

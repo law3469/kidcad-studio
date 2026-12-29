@@ -21,6 +21,7 @@ import {
   triggerDownload,
 } from '../utils/exportPipeline';
 import { computeLayerPlan } from '../utils/layerPlan';
+import { analyzePrintability } from '../utils/printabilityCheck';
 import { sfx } from '../utils/sound';
 
 export const ExportModal: React.FC = () => {
@@ -42,6 +43,10 @@ export const ExportModal: React.FC = () => {
   const layerPlan = useMemo(
     () => (open ? computeLayerPlan(objects, nozzleLimit) : null),
     [open, objects, nozzleLimit]
+  );
+  const printReport = useMemo(
+    () => (open && objects.length > 0 ? analyzePrintability(objects, bed, false).report : null),
+    [open, objects, bed]
   );
 
   if (!open || !stats) return null;
@@ -177,6 +182,55 @@ export const ExportModal: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Smart Slicer Recipe Card (Tailored to Prusa MK4S / Toybox / Standard) */}
+        {printReport && (
+          <div
+            className={`mb-3 rounded-2xl border-2 p-3 text-xs ${
+              printReport.isFloating || printReport.supportLevel === 'recommended'
+                ? 'border-orange-200 bg-orange-50 text-orange-950'
+                : printReport.supportLevel === 'light'
+                ? 'border-amber-200 bg-amber-50 text-amber-950'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-950'
+            }`}
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="font-extrabold">
+                Slicer Recipe • {bed.shortName}
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                  printReport.isFloating || printReport.supportLevel === 'recommended'
+                    ? 'bg-orange-200 text-orange-950'
+                    : printReport.supportLevel === 'light'
+                    ? 'bg-amber-200 text-amber-950'
+                    : 'bg-emerald-200 text-emerald-950'
+                }`}
+              >
+                {printReport.isFloating
+                  ? `Floating (${printReport.minY}mm)`
+                  : printReport.supportLevel === 'none'
+                  ? 'Support-Free ✓'
+                  : `${printReport.overhangPct}% overhang`}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] font-bold">
+              <div>
+                <span className="opacity-70">Supports:</span> {printReport.recipe.supportsLabel}
+              </div>
+              <div>
+                <span className="opacity-70">Brim:</span> {printReport.recipe.brimLabel}
+              </div>
+              <div>
+                <span className="opacity-70">Layer:</span> {printReport.recipe.layerHeightLabel}
+              </div>
+              <div>
+                <span className="opacity-70">Infill:</span> {printReport.recipe.infillLabel}
+              </div>
+            </div>
+            <p className="mt-1.5 text-[10.5px] font-bold opacity-85">{printReport.recipe.tip}</p>
+          </div>
+        )}
 
         {/* Nozzle Slot Mapping (T0, T1, ...) */}
         {layerPlan && layerPlan.slots.length > 0 && (

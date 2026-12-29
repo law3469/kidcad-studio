@@ -288,6 +288,10 @@ interface KidCadState {
   toggleFlexiWiggle: () => void;
   syncFlexiToScene: () => void;
 
+  // Printability Check overlay
+  showPrintCheck: boolean;
+  togglePrintCheck: () => void;
+
   // Animal Studio actions
   animalConfig: AnimalConfig;
   activeAnimalSlot: AnimalColorSlot;
@@ -349,6 +353,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   activePalSlot: 'body',
   flexiConfig: JSON.parse(JSON.stringify(DEFAULT_FLEXI_CONFIG)) as FlexiConfig,
   flexiWiggle: false,
+  showPrintCheck: false,
   animalConfig: JSON.parse(JSON.stringify(DEFAULT_ANIMAL_CONFIG)) as AnimalConfig,
   activeAnimalSlot: 'body',
 
@@ -1497,6 +1502,11 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
 
   toggleFlexiWiggle: () => {
     set((s) => ({ flexiWiggle: !s.flexiWiggle }));
+  },
+
+  togglePrintCheck: () => {
+    if (get().soundEnabled) sfx.click();
+    set((s) => ({ showPrintCheck: !s.showPrintCheck }));
   },
 
   syncFlexiToScene: () => {
