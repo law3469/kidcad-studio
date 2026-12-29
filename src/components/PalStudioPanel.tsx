@@ -97,34 +97,50 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
                 key={b.id}
                 type="button"
                 onClick={() => updatePalConfig({ bodyStyle: b.id })}
-                className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
+                className={`toy-btn flex h-14 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[10px] font-extrabold transition ${
                   pal.bodyStyle === b.id
-                    ? 'bg-[#2B7DE9] text-white shadow-sm'
-                    : 'bg-sky-50 text-sky-900 hover:bg-sky-100'
+                    ? 'border-[#2B7DE9] bg-sky-50 text-sky-900 shadow-sm ring-2 ring-[#2B7DE9]/40'
+                    : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-sky-300'
                 }`}
               >
-                <span className="text-lg leading-none">{b.emoji}</span>
-                <span className="mt-0.5">{b.label}</span>
+                <img
+                  src={`/icons/pal/${b.id}.webp`}
+                  alt={b.label}
+                  className="h-9 w-9 rounded-lg object-cover"
+                  loading="lazy"
+                />
+                <span className="mt-0.5 leading-none">{b.label}</span>
               </button>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            {PAL_PRESET_CHARACTERS.map((p) => (
-              <button
-                key={p.name}
-                type="button"
-                onClick={() =>
-                  updatePalConfig({
-                    ...JSON.parse(JSON.stringify(p.config)),
-                    layout: pal.layout,
-                  })
-                }
-                className="toy-btn flex h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 text-[11px] font-extrabold text-slate-800 hover:bg-slate-200"
-              >
-                <span>{p.emoji}</span>
-                <span className="truncate">{p.name}</span>
-              </button>
-            ))}
+            {PAL_PRESET_CHARACTERS.map((p) => {
+              const presetIcon: Record<string, string> = {
+                crown: '/icons/addons/crown.webp',
+                rocket: '/icons/studios/rocket.webp',
+                bunny_ears: '/icons/pets/bunny.webp',
+                wizard_hat: '/icons/pal/chonk.webp',
+              };
+              const src =
+                presetIcon[p.config.hatId] ??
+                `/icons/pal/${p.config.bodyStyle}.webp`;
+              return (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() =>
+                    updatePalConfig({
+                      ...JSON.parse(JSON.stringify(p.config)),
+                      layout: pal.layout,
+                    })
+                  }
+                  className="toy-btn flex h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-2 text-[11px] font-extrabold text-slate-800 hover:bg-slate-200"
+                >
+                  <img src={src} alt={p.name} className="h-6 w-6 shrink-0 rounded-md object-cover" />
+                  <span className="truncate">{p.name}</span>
+                </button>
+              );
+            })}
           </div>
         </>
       )}
@@ -151,41 +167,75 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
 
       {page === 'hat' && (
         <div className="grid grid-cols-5 gap-1.5">
-          {PAL_HATS.map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              onClick={() => updatePalConfig({ hatId: h.id })}
-              className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl px-1 text-[9.5px] font-extrabold ${
-                pal.hatId === h.id
-                  ? 'bg-[#F77F00] text-white shadow-sm'
-                  : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
-              }`}
-            >
-              <span className="text-base leading-none">{h.emoji}</span>
-              <span className="mt-0.5 truncate">{h.label}</span>
-            </button>
-          ))}
+          {PAL_HATS.map((h) => {
+            const hatIcon: Record<string, string> = {
+              crown: '/icons/addons/crown.webp',
+              top_hat: '/icons/addons/tophat.webp',
+              bunny_ears: '/icons/pets/bunny.webp',
+              cat_ears: '/icons/pets/cat.webp',
+            };
+            return (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => updatePalConfig({ hatId: h.id })}
+                className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
+                  pal.hatId === h.id
+                    ? 'border-[#F77F00] bg-orange-50 text-[#C25E00] shadow-sm ring-1 ring-[#F77F00]/40'
+                    : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-orange-300'
+                }`}
+              >
+                {hatIcon[h.id] ? (
+                  <img
+                    src={hatIcon[h.id]}
+                    alt={h.label}
+                    className="h-7 w-7 rounded-md object-cover"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="text-base leading-none">{h.emoji}</span>
+                )}
+                <span className="mt-0.5 truncate leading-none">{h.label}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
       {page === 'gear' && (
         <div className="grid grid-cols-5 gap-1.5">
-          {PAL_GEARS.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => updatePalConfig({ gearId: g.id })}
-              className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl px-1 text-[9.5px] font-extrabold ${
-                pal.gearId === g.id
-                  ? 'bg-[#2A9D8F] text-white shadow-sm'
-                  : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
-              }`}
-            >
-              <span className="text-base leading-none">{g.emoji}</span>
-              <span className="mt-0.5 truncate">{g.label}</span>
-            </button>
-          ))}
+          {PAL_GEARS.map((g) => {
+            const gearIcon: Record<string, string> = {
+              wings: '/icons/addons/wings.webp',
+              bow: '/icons/addons/bow.webp',
+              jetpack: '/icons/studios/rocket.webp',
+              tail: '/icons/flexi/gecko.webp',
+            };
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => updatePalConfig({ gearId: g.id })}
+                className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
+                  pal.gearId === g.id
+                    ? 'border-[#2A9D8F] bg-emerald-50 text-emerald-900 shadow-sm ring-1 ring-[#2A9D8F]/40'
+                    : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-emerald-300'
+                }`}
+              >
+                {gearIcon[g.id] ? (
+                  <img
+                    src={gearIcon[g.id]}
+                    alt={g.label}
+                    className="h-7 w-7 rounded-md object-cover"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="text-base leading-none">{g.emoji}</span>
+                )}
+                <span className="mt-0.5 truncate leading-none">{g.label}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 

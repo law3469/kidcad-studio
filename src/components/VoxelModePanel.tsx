@@ -158,7 +158,16 @@ export const VoxelModePanel: React.FC<{ onSubTabChange?: () => void }> = () => {
       {page === 'kits' && (
         <>
           <div className="grid grid-cols-3 gap-1.5">
-            {TOY_KITS.map((kit) => (
+            {TOY_KITS.map((kit) => {
+              const kitIcons: Record<string, string> = {
+                gator: '/icons/flexi/gator.webp',
+                snake: '/icons/flexi/snake.webp',
+                bead: '/icons/studios/bead.webp',
+                car: '/icons/studios/voxel.webp',
+                buddy: '/icons/studios/pal.webp',
+                rocket: '/icons/studios/rocket.webp',
+              };
+              return (
               <button
                 key={kit.id}
                 type="button"
@@ -166,16 +175,22 @@ export const VoxelModePanel: React.FC<{ onSubTabChange?: () => void }> = () => {
                   setSelectedKitId(kit.id);
                   loadToyKit(kit.id, replaceBed);
                 }}
-                className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl border-2 text-[10px] font-extrabold ${
+                className={`toy-btn flex h-14 flex-col items-center justify-center overflow-hidden rounded-xl border-2 p-0.5 text-[10px] font-extrabold transition ${
                   selectedKitId === kit.id
                     ? 'border-[#2A9D8F] bg-[#E8FBF5] text-emerald-900'
-                    : 'border-slate-200 bg-white text-slate-700'
+                    : 'border-slate-200 bg-[#FFF9F0] text-slate-700'
                 }`}
               >
-                <span className="text-base leading-none">{kit.emoji}</span>
-                <span className="mt-0.5 truncate">{kit.name}</span>
+                <img
+                  src={kitIcons[kit.id] ?? '/icons/studios/voxel.webp'}
+                  alt={kit.name}
+                  className="h-9 w-9 rounded-lg object-cover"
+                  loading="lazy"
+                />
+                <span className="mt-0.5 truncate leading-none">{kit.name}</span>
               </button>
-            ))}
+              );
+            })}
           </div>
 
           <div className="flex items-center justify-between rounded-xl bg-slate-50 px-2.5 py-1.5 text-[10px] font-extrabold text-slate-600 ring-1 ring-slate-200">

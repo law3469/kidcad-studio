@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Minus, Pause, Play, Plus } from 'lucide-react';
+import { Ban, Circle, Download, Minus, Pause, Play, Plus } from 'lucide-react';
 import {
   FLEXI_ADDONS,
   FLEXI_CREATURES,
@@ -12,6 +12,36 @@ import { buildFlexiColoredParts } from '../utils/flexiBuilder';
 import { geometryToBinarySTL, triggerDownload } from '../utils/exportPipeline';
 import { safeMerge } from '../utils/geometryBuilder';
 import { EditorPageDef, PagedCardShell, SwatchRow } from './PagedCardShell';
+
+const FLEXI_HEAD_ICON: Record<string, string> = {
+  gator: '/icons/flexi/gator.webp',
+  snake: '/icons/flexi/snake.webp',
+  dragon: '/icons/flexi/dragon.webp',
+  shark: '/icons/flexi/shark.webp',
+  bug: '/icons/flexi/caterpillar.webp',
+};
+
+const FLEXI_TAIL_ICON: Record<string, string> = {
+  spiky: '/icons/addons/spikes.webp',
+  rattle: '/icons/flexi/snake.webp',
+  spade: '/icons/flexi/dragon.webp',
+  fluke: '/icons/flexi/whale.webp',
+};
+
+const FLEXI_SIDE_ICON: Record<string, string> = {
+  legs: '/icons/flexi/gecko.webp',
+  fins: '/icons/flexi/shark.webp',
+  wings: '/icons/addons/wings.webp',
+  nubs: '/icons/flexi/caterpillar.webp',
+};
+
+const FLEXI_ADDON_ICON: Record<string, string> = {
+  scutes: '/icons/flexi/gator.webp',
+  spikes: '/icons/addons/spikes.webp',
+  dorsal: '/icons/flexi/shark.webp',
+  stripes: '/icons/flexi/snake.webp',
+  dots: '/icons/flexi/caterpillar.webp',
+};
 
 type FlexiPage = 'creature' | 'head' | 'sides' | 'print';
 
@@ -159,14 +189,19 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = () => {
                   key={h.id}
                   type="button"
                   onClick={() => updateFlexiConfig({ headId: h.id })}
-                  className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                  className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
                     flexi.headId === h.id
-                      ? 'bg-[#2B7DE9] text-white shadow-sm'
-                      : 'bg-sky-50 text-sky-900'
+                      ? 'border-[#2B7DE9] bg-sky-50 text-sky-900 shadow-sm ring-1 ring-[#2B7DE9]/40'
+                      : 'border-slate-200 bg-[#FFF9F0] text-slate-800'
                   }`}
                 >
-                  <span className="text-base leading-none">{h.emoji}</span>
-                  <span className="mt-0.5">{h.label}</span>
+                  <img
+                    src={FLEXI_HEAD_ICON[h.id]}
+                    alt={h.label}
+                    className="h-7 w-7 rounded-md object-cover"
+                    loading="lazy"
+                  />
+                  <span className="mt-0.5 leading-none">{h.label}</span>
                 </button>
               ))}
             </div>
@@ -181,14 +216,23 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = () => {
                   key={tl.id}
                   type="button"
                   onClick={() => updateFlexiConfig({ tailId: tl.id })}
-                  className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                  className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
                     flexi.tailId === tl.id
-                      ? 'bg-[#7B2CBF] text-white shadow-sm'
-                      : 'bg-purple-50 text-purple-900'
+                      ? 'border-[#7B2CBF] bg-purple-50 text-purple-900 shadow-sm ring-1 ring-[#7B2CBF]/40'
+                      : 'border-slate-200 bg-[#FFF9F0] text-slate-800'
                   }`}
                 >
-                  <span className="text-base leading-none">{tl.emoji}</span>
-                  <span className="mt-0.5">{tl.label}</span>
+                  {FLEXI_TAIL_ICON[tl.id] ? (
+                    <img
+                      src={FLEXI_TAIL_ICON[tl.id]}
+                      alt={tl.label}
+                      className="h-7 w-7 rounded-md object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <Circle className="h-5 w-5 text-slate-400" />
+                  )}
+                  <span className="mt-0.5 leading-none">{tl.label}</span>
                 </button>
               ))}
             </div>
@@ -208,14 +252,23 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = () => {
                   key={s.id}
                   type="button"
                   onClick={() => updateFlexiConfig({ sidesId: s.id })}
-                  className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                  className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
                     flexi.sidesId === s.id
-                      ? 'bg-[#F77F00] text-white shadow-sm'
-                      : 'bg-amber-50 text-amber-900'
+                      ? 'border-[#F77F00] bg-amber-50 text-amber-900 shadow-sm ring-1 ring-[#F77F00]/40'
+                      : 'border-slate-200 bg-[#FFF9F0] text-slate-800'
                   }`}
                 >
-                  <span className="text-base leading-none">{s.emoji}</span>
-                  <span className="mt-0.5">{s.label}</span>
+                  {FLEXI_SIDE_ICON[s.id] ? (
+                    <img
+                      src={FLEXI_SIDE_ICON[s.id]}
+                      alt={s.label}
+                      className="h-7 w-7 rounded-md object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <Ban className="h-5 w-5 text-slate-400" />
+                  )}
+                  <span className="mt-0.5 leading-none">{s.label}</span>
                 </button>
               ))}
             </div>
@@ -230,14 +283,23 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = () => {
                   key={a.id}
                   type="button"
                   onClick={() => updateFlexiConfig({ addonId: a.id })}
-                  className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9px] font-extrabold ${
+                  className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9px] font-extrabold transition ${
                     flexi.addonId === a.id
-                      ? 'bg-[#E63946] text-white shadow-sm'
-                      : 'bg-rose-50 text-rose-900'
+                      ? 'border-[#E63946] bg-rose-50 text-rose-900 shadow-sm ring-1 ring-[#E63946]/40'
+                      : 'border-slate-200 bg-[#FFF9F0] text-slate-800'
                   }`}
                 >
-                  <span className="text-sm leading-none">{a.emoji}</span>
-                  <span className="mt-0.5 truncate">{a.label}</span>
+                  {FLEXI_ADDON_ICON[a.id] ? (
+                    <img
+                      src={FLEXI_ADDON_ICON[a.id]}
+                      alt={a.label}
+                      className="h-7 w-7 rounded-md object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <Minus className="h-5 w-5 text-slate-400" />
+                  )}
+                  <span className="mt-0.5 truncate leading-none">{a.label}</span>
                 </button>
               ))}
             </div>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Dices, Layers, PawPrint, Sparkles } from 'lucide-react';
+import { Ban, Dices, Layers, PawPrint, Sparkles } from 'lucide-react';
 import {
   ANIMAL_CATEGORIES,
   ANIMAL_EARS,
@@ -12,6 +12,58 @@ import {
 import { useKidCadStore } from '../store/useKidCadStore';
 import { AnimalCategoryId, AnimalColorSlot, BeadFontStyle } from '../types/scene';
 import { EditorPageDef, PagedCardShell, SwatchRow } from './PagedCardShell';
+
+const CATEGORY_ICON: Record<AnimalCategoryId, string> = {
+  pets: '/icons/pets/corgi.webp',
+  wild: '/icons/pets/fox.webp',
+  magic: '/icons/pets/trex.webp',
+};
+
+const HEAD_ICON: Record<string, string> = {
+  dog_round: '/icons/pets/corgi.webp',
+  dog_snout: '/icons/pets/retriever.webp',
+  pug_squish: '/icons/pets/pug.webp',
+  cat_cute: '/icons/pets/cat.webp',
+  bunny_cheeks: '/icons/pets/bunny.webp',
+  fox_sleek: '/icons/pets/fox.webp',
+  capy_chill: '/icons/pets/capybara.webp',
+  bear_round: '/icons/pets/bear.webp',
+  dino_trex: '/icons/pets/trex.webp',
+  dino_trike: '/icons/pets/trike.webp',
+  unicorn_grace: '/icons/pets/unicorn.webp',
+};
+
+const EAR_ICON: Record<string, string> = {
+  pointy: '/icons/pets/cat.webp',
+  floppy: '/icons/pets/retriever.webp',
+  round_bear: '/icons/pets/bear.webp',
+  bunny_long: '/icons/pets/bunny.webp',
+  trike_frill: '/icons/pets/trike.webp',
+  unicorn_horn: '/icons/addons/horn.webp',
+};
+
+const TAIL_ICON: Record<string, string> = {
+  wag: '/icons/pets/retriever.webp',
+  curly: '/icons/pets/pug.webp',
+  fluffy: '/icons/pets/fox.webp',
+  nub: '/icons/pets/bunny.webp',
+  dino_long: '/icons/pets/trike.webp',
+  dino_spiky: '/icons/addons/spikes.webp',
+};
+
+const PROP_ICON: Record<string, string> = {
+  collar: '/icons/addons/collar.webp',
+  crown: '/icons/addons/crown.webp',
+  wings: '/icons/addons/wings.webp',
+  scarf: '/icons/addons/scarf.webp',
+  spikes: '/icons/addons/spikes.webp',
+};
+
+const POSE_ICON: Record<string, string> = {
+  stand: '/icons/pets/dachshund.webp',
+  sit: '/icons/pets/corgi.webp',
+  bow: '/icons/pets/retriever.webp',
+};
 
 type AnimalPage = 'presets' | 'parts' | 'pose' | 'tag' | 'color';
 type PartTab = 'head' | 'ear' | 'tail' | 'prop';
@@ -130,7 +182,11 @@ export const AnimalStudioPanel: React.FC = () => {
                     : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
                 }`}
               >
-                <span>{c.emoji}</span>
+                <img
+                  src={CATEGORY_ICON[c.id]}
+                  alt={c.label}
+                  className="h-4.5 w-4.5 rounded-md object-cover"
+                />
                 <span className="truncate">{c.label}</span>
               </button>
             ))}
@@ -203,14 +259,19 @@ export const AnimalStudioPanel: React.FC = () => {
                   key={h.id}
                   type="button"
                   onClick={() => updateAnimalConfig({ headId: h.id })}
-                  className={`toy-btn flex h-10 flex-col items-center justify-center rounded-xl text-[9px] font-extrabold ${
+                  className={`toy-btn flex h-11 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9px] font-extrabold transition ${
                     animal.headId === h.id
-                      ? 'bg-[#F77F00] text-white shadow-sm'
-                      : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
+                      ? 'border-[#F77F00] bg-orange-50 text-[#C25E00] shadow-sm ring-1 ring-[#F77F00]/40'
+                      : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-orange-300'
                   }`}
                 >
-                  <span className="text-sm leading-none">{h.emoji}</span>
-                  <span className="mt-0.5 truncate">{h.label}</span>
+                  <img
+                    src={HEAD_ICON[h.id]}
+                    alt={h.label}
+                    className="h-6.5 w-6.5 rounded-md object-cover"
+                    loading="lazy"
+                  />
+                  <span className="mt-0.5 truncate leading-none">{h.label}</span>
                 </button>
               ))}
             </div>
@@ -223,14 +284,23 @@ export const AnimalStudioPanel: React.FC = () => {
                   key={e.id}
                   type="button"
                   onClick={() => updateAnimalConfig({ earId: e.id })}
-                  className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                  className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
                     animal.earId === e.id
-                      ? 'bg-[#7B2CBF] text-white shadow-sm'
-                      : 'bg-purple-50 text-purple-900 hover:bg-purple-100'
+                      ? 'border-[#7B2CBF] bg-purple-50 text-purple-900 shadow-sm ring-1 ring-[#7B2CBF]/40'
+                      : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-purple-300'
                   }`}
                 >
-                  <span className="text-base leading-none">{e.emoji}</span>
-                  <span className="mt-0.5 truncate">{e.label}</span>
+                  {EAR_ICON[e.id] ? (
+                    <img
+                      src={EAR_ICON[e.id]}
+                      alt={e.label}
+                      className="h-7 w-7 rounded-md object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <Ban className="h-5 w-5 text-slate-400" />
+                  )}
+                  <span className="mt-0.5 truncate leading-none">{e.label}</span>
                 </button>
               ))}
             </div>
@@ -243,14 +313,23 @@ export const AnimalStudioPanel: React.FC = () => {
                   key={t.id}
                   type="button"
                   onClick={() => updateAnimalConfig({ tailId: t.id })}
-                  className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                  className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
                     animal.tailId === t.id
-                      ? 'bg-[#2A9D8F] text-white shadow-sm'
-                      : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                      ? 'border-[#2A9D8F] bg-emerald-50 text-emerald-900 shadow-sm ring-1 ring-[#2A9D8F]/40'
+                      : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-emerald-300'
                   }`}
                 >
-                  <span className="text-base leading-none">{t.emoji}</span>
-                  <span className="mt-0.5 truncate">{t.label}</span>
+                  {TAIL_ICON[t.id] ? (
+                    <img
+                      src={TAIL_ICON[t.id]}
+                      alt={t.label}
+                      className="h-7 w-7 rounded-md object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <Ban className="h-5 w-5 text-slate-400" />
+                  )}
+                  <span className="mt-0.5 truncate leading-none">{t.label}</span>
                 </button>
               ))}
             </div>
@@ -263,14 +342,23 @@ export const AnimalStudioPanel: React.FC = () => {
                   key={p.id}
                   type="button"
                   onClick={() => updateAnimalConfig({ propId: p.id })}
-                  className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
+                  className={`toy-btn flex h-12 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[10px] font-extrabold transition ${
                     animal.propId === p.id
-                      ? 'bg-[#2B7DE9] text-white shadow-sm'
-                      : 'bg-sky-50 text-sky-900 hover:bg-sky-100'
+                      ? 'border-[#2B7DE9] bg-sky-50 text-sky-900 shadow-sm ring-1 ring-[#2B7DE9]/40'
+                      : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-sky-300'
                   }`}
                 >
-                  <span className="text-base leading-none">{p.emoji}</span>
-                  <span className="mt-0.5 truncate">{p.label}</span>
+                  {PROP_ICON[p.id] ? (
+                    <img
+                      src={PROP_ICON[p.id]}
+                      alt={p.label}
+                      className="h-7 w-7 rounded-md object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <Ban className="h-5 w-5 text-slate-400" />
+                  )}
+                  <span className="mt-0.5 truncate leading-none">{p.label}</span>
                 </button>
               ))}
             </div>
@@ -286,14 +374,19 @@ export const AnimalStudioPanel: React.FC = () => {
                 key={p.id}
                 type="button"
                 onClick={() => updateAnimalConfig({ pose: p.id })}
-                className={`toy-btn flex h-11 flex-col items-center justify-center rounded-xl text-[10px] font-extrabold ${
+                className={`toy-btn flex h-13 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[10px] font-extrabold transition ${
                   animal.pose === p.id
-                    ? 'bg-[#F77F00] text-white shadow-sm'
-                    : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    ? 'border-[#F77F00] bg-orange-50 text-[#C25E00] shadow-sm ring-1 ring-[#F77F00]/40'
+                    : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-orange-300'
                 }`}
               >
-                <span className="text-base leading-none">{p.emoji}</span>
-                <span>{p.label}</span>
+                <img
+                  src={POSE_ICON[p.id]}
+                  alt={p.label}
+                  className="h-8 w-8 rounded-md object-cover"
+                  loading="lazy"
+                />
+                <span className="mt-0.5 leading-none">{p.label}</span>
               </button>
             ))}
           </div>
