@@ -22,6 +22,10 @@ import {
 } from '../utils/exportPipeline';
 import { computeLayerPlan } from '../utils/layerPlan';
 import { analyzePrintability } from '../utils/printabilityCheck';
+import {
+  buildSupportsGeometry,
+  generateAutoSupportPoints,
+} from '../utils/supportGenerator';
 import { sfx } from '../utils/sound';
 
 export const ExportModal: React.FC = () => {
@@ -32,6 +36,10 @@ export const ExportModal: React.FC = () => {
   const nozzleLimit = useKidCadStore((s) => s.nozzleLimit);
   const soundEnabled = useKidCadStore((s) => s.soundEnabled);
   const showToast = useKidCadStore((s) => s.showToast);
+  const supportsEnabled = useKidCadStore((s) => s.supportsEnabled);
+  const manualSupports = useKidCadStore((s) => s.manualSupports);
+  const includeSupportsInExport = useKidCadStore((s) => s.includeSupportsInExport);
+  const toggleIncludeSupportsInExport = useKidCadStore((s) => s.toggleIncludeSupportsInExport);
 
   const [filename, setFilename] = useState('my-kidcad-toy');
   const [busy, setBusy] = useState<string | null>(null);
@@ -48,27 +56,41 @@ export const ExportModal: React.FC = () => {
     () => (open && objects.length > 0 ? analyzePrintability(objects, bed, false).report : null),
     [open, objects, bed]
   );
+  const supportPoints = useMemo(() => {
+    if (!open || (!supportsEnabled && manualSupports.length === 0)) return [];
+    const autoPts = supportsEnabled ? generateAutoSupportPoints(objects, bed) : [];
+    return [...autoPts, ...manualSupports];
+  }, [open, supportsEnabled, manualSupports, objects, bed]);
 
   if (!open || !stats) return null;
 
   const cleanName = (filename.trim() || 'kidcad-toy').replace(/[^a-zA-Z0-9_-]/g, '_');
 
+  const buildActiveSupportsGeo = () =>
+    includeSupportsInExport && supportPoints.length > 0
+      ? buildSupportsGeometry(supportPoints)
+      : null;
+
   const handleExportSTL = () => {
     setBusy('stl');
     setTimeout(() => {
-      const blob = exportMergedSTL(objects);
+      const supGeo = buildActiveSupportsGeo();
+      const blob = exportMergedSTL(objects, supGeo);
+      supGeo?.dispose();
       setBusy(null);
       if (!blob) return showToast('Nothing to export yet!');
       triggerDownload(blob, `${cleanName}.stl`);
       if (soundEnabled) sfx.success();
-      showToast('Downloaded STL file!');
+      showToast(supGeo ? 'Downloaded STL with supports!' : 'Downloaded STL file!');
     }, 20);
   };
 
   const handleExportOBJ = () => {
     setBusy('obj');
     setTimeout(() => {
-      const blob = exportOBJ(objects);
+      const supGeo = buildActiveSupportsGeo();
+      const blob = exportOBJ(objects, supGeo);
+      supGeo?.dispose();
       setBusy(null);
       if (!blob) return showToast('Nothing to export yet!');
       triggerDownload(blob, `${cleanName}.obj`);
@@ -80,7 +102,9 @@ export const ExportModal: React.FC = () => {
   const handleExport3MF = async () => {
     setBusy('3mf');
     try {
-      const blob = await export3MF(objects, cleanName);
+      const supGeo = buildActiveSupportsGeo();
+      const blob = await export3MF(objects, cleanName, supGeo);
+      supGeo?.dispose();
       if (!blob) return showToast('Nothing to export yet!');
       triggerDownload(blob, `${cleanName}.3mf`);
       if (soundEnabled) sfx.success();
@@ -229,6 +253,19 @@ export const ExportModal: React.FC = () => {
               </div>
             </div>
             <p className="mt-1.5 text-[10.5px] font-bold opacity-85">{printReport.recipe.tip}</p>
+            {supportPoints.length > 0 && (
+              <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-xl bg-cyan-100/80 px-2.5 py-1.5 text-[11px] font-extrabold text-cyan-950 ring-1 ring-cyan-300">
+                <input
+                  type="checkbox"
+                  checked={includeSupportsInExport}
+                  onChange={toggleIncludeSupportsInExport}
+                  className="h-4 w-4 accent-cyan-600"
+                />
+                <span>
+                  Include Breakaway Supports ({supportPoints.length} cyan pillars)
+                </span>
+              </label>
+            )}
           </div>
         )}
 

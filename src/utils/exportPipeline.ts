@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { BedPreset, PrintStats, SceneObject } from '../types/scene';
 import { buildWorldColoredParts, safeMerge } from './geometryBuilder';
 import { getColorName } from './constants';
+import { SUPPORT_COLOR_HEX } from './supportGenerator';
 
 /**
  * Converts a Three.js Y-up geometry to slicer-standard Z-up coordinates:
@@ -154,11 +155,15 @@ export function geometryToBinarySTL(geo: THREE.BufferGeometry): ArrayBuffer {
   return buf;
 }
 
-export function exportMergedSTL(objects: SceneObject[]): Blob | null {
+export function exportMergedSTL(
+  objects: SceneObject[],
+  supportsGeo?: THREE.BufferGeometry | null
+): Blob | null {
   const geos: THREE.BufferGeometry[] = [];
   objects.forEach((o) => {
     buildWorldColoredParts(o).forEach((p) => geos.push(p.geometry));
   });
+  if (supportsGeo) geos.push(supportsGeo.clone());
   const merged = safeMerge(geos);
   geos.forEach((g) => g.dispose());
   if (!merged) return null;
@@ -167,7 +172,10 @@ export function exportMergedSTL(objects: SceneObject[]): Blob | null {
   return new Blob([stlBuf], { type: 'model/stl' });
 }
 
-export function exportOBJ(objects: SceneObject[]): Blob | null {
+export function exportOBJ(
+  objects: SceneObject[],
+  supportsGeo?: THREE.BufferGeometry | null
+): Blob | null {
   const byColor = new Map<string, THREE.BufferGeometry[]>();
   objects.forEach((o) => {
     buildWorldColoredParts(o).forEach((p) => {
@@ -177,6 +185,12 @@ export function exportOBJ(objects: SceneObject[]): Blob | null {
       byColor.set(k, arr);
     });
   });
+  if (supportsGeo) {
+    const k = SUPPORT_COLOR_HEX.toUpperCase();
+    const arr = byColor.get(k) ?? [];
+    arr.push(supportsGeo.clone());
+    byColor.set(k, arr);
+  }
 
   if (byColor.size === 0) return null;
 
@@ -221,7 +235,11 @@ export function exportOBJ(objects: SceneObject[]): Blob | null {
 /**
  * Exports a real multi-part, color-preserving 3MF archive using JSZip.
  */
-export async function export3MF(objects: SceneObject[], title = 'KidCAD Model'): Promise<Blob | null> {
+export async function export3MF(
+  objects: SceneObject[],
+  title = 'KidCAD Model',
+  supportsGeo?: THREE.BufferGeometry | null
+): Promise<Blob | null> {
   const byColor = new Map<string, THREE.BufferGeometry[]>();
   objects.forEach((o) => {
     buildWorldColoredParts(o).forEach((p) => {
@@ -231,6 +249,12 @@ export async function export3MF(objects: SceneObject[], title = 'KidCAD Model'):
       byColor.set(k, arr);
     });
   });
+  if (supportsGeo) {
+    const k = SUPPORT_COLOR_HEX.toUpperCase();
+    const arr = byColor.get(k) ?? [];
+    arr.push(supportsGeo.clone());
+    byColor.set(k, arr);
+  }
 
   if (byColor.size === 0) return null;
 

@@ -15,6 +15,11 @@ import {
 import { FloatingColorDock } from './FloatingColorDock';
 import { computeLayerPlan } from '../utils/layerPlan';
 import { analyzePrintability } from '../utils/printabilityCheck';
+import {
+  buildSupportsGeometry,
+  generateAutoSupportPoints,
+  SUPPORT_COLOR_HEX,
+} from '../utils/supportGenerator';
 import { buildBeadColoredParts } from '../utils/beadBuilder';
 import { buildPalColoredParts } from '../utils/palBuilder';
 import { buildAnimalColoredParts } from '../utils/animalBuilder';
@@ -251,6 +256,12 @@ const SceneObjectMesh: React.FC<{
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
+
+    const store = useKidCadStore.getState();
+    if (store.supportPlacementMode && e.point) {
+      store.addManualSupport(e.point.x, e.point.y, e.point.z);
+      return;
+    }
 
     if (mode === 'voxel' && voxelSubTab === 'blocks' && obj.kind === 'voxel') {
       if (e.button === 2 || voxelTool === 'erase') {
@@ -777,6 +788,7 @@ const SceneController: React.FC<{
       )}
 
       <OverhangOverlay />
+      <SupportsOverlay />
 
       <OrbitControls
         ref={orbitRef}
@@ -824,6 +836,43 @@ const OverhangOverlay: React.FC = () => {
   );
 };
 
+const SupportsOverlay: React.FC = () => {
+  const supportsEnabled = useKidCadStore((s) => s.supportsEnabled);
+  const showSupports = useKidCadStore((s) => s.showSupports);
+  const manualSupports = useKidCadStore((s) => s.manualSupports);
+  const objects = useKidCadStore((s) => s.objects);
+  const bedId = useKidCadStore((s) => s.bedId);
+  const bed = BED_PRESETS.find((b) => b.id === bedId) ?? BED_PRESETS[1];
+
+  const supportGeo = useMemo(() => {
+    if (!showSupports || (!supportsEnabled && manualSupports.length === 0) || objects.length === 0) {
+      return null;
+    }
+    const autoPts = supportsEnabled ? generateAutoSupportPoints(objects, bed) : [];
+    return buildSupportsGeometry([...autoPts, ...manualSupports]);
+  }, [showSupports, supportsEnabled, manualSupports, objects, bed]);
+
+  useEffect(() => {
+    return () => {
+      supportGeo?.dispose();
+    };
+  }, [supportGeo]);
+
+  if (!showSupports || !supportGeo) return null;
+
+  return (
+    <mesh geometry={supportGeo} castShadow receiveShadow renderOrder={15}>
+      <meshStandardMaterial
+        color={SUPPORT_COLOR_HEX}
+        roughness={0.42}
+        metalness={0.08}
+        transparent
+        opacity={0.88}
+      />
+    </mesh>
+  );
+};
+
 export const Viewport3D: React.FC = () => {
   const objectRefs = useRef<Record<string, THREE.Group | null>>({});
   const objects = useKidCadStore((s) => s.objects);
@@ -835,6 +884,14 @@ export const Viewport3D: React.FC = () => {
   const setSliceHeightMm = useKidCadStore((s) => s.setSliceHeightMm);
   const showPrintCheck = useKidCadStore((s) => s.showPrintCheck);
   const togglePrintCheck = useKidCadStore((s) => s.togglePrintCheck);
+  const supportsEnabled = useKidCadStore((s) => s.supportsEnabled);
+  const showSupports = useKidCadStore((s) => s.showSupports);
+  const supportPlacementMode = useKidCadStore((s) => s.supportPlacementMode);
+  const manualSupports = useKidCadStore((s) => s.manualSupports);
+  const toggleSupportsEnabled = useKidCadStore((s) => s.toggleSupportsEnabled);
+  const toggleSupportsVisible = useKidCadStore((s) => s.toggleSupportsVisible);
+  const toggleSupportPlacementMode = useKidCadStore((s) => s.toggleSupportPlacementMode);
+  const clearManualSupports = useKidCadStore((s) => s.clearManualSupports);
   const requestShrinkToFit = useKidCadStore((s) => s.requestShrinkToFit);
   const past = useKidCadStore((s) => s.past);
   const future = useKidCadStore((s) => s.future);
@@ -848,9 +905,12 @@ export const Viewport3D: React.FC = () => {
 
   const stats = useMemo(() => computePrintStats(objects, bed), [objects, bed]);
   const printReport = useMemo(() => {
-    if (!showPrintCheck || objects.length === 0) return null;
+    if (objects.length === 0) return null;
     return analyzePrintability(objects, bed, false).report;
-  }, [showPrintCheck, objects, bed]);
+  }, [objects, bed]);
+  const hasOverhangWarning = Boolean(
+    printReport && (printReport.isFloating || printReport.supportLevel !== 'none')
+  );
   const layerPlan = useMemo(
     () => computeLayerPlan(objects, nozzleLimit),
     [objects, nozzleLimit]
@@ -958,15 +1018,25 @@ export const Viewport3D: React.FC = () => {
         <button
           type="button"
           onClick={togglePrintCheck}
-          aria-label="Toggle 45 degree overhang print check"
-          title="Check overhangs (>45°) and bed contact"
-          className={`toy-btn flex h-[42px] w-[42px] items-center justify-center rounded-2xl text-[11px] font-black shadow-lg ring-1 ring-slate-900/10 backdrop-blur ${
+          aria-label="Toggle 45 degree overhang print check and supports"
+          title="Overhang warning (>45°) & breakaway supports"
+          className={`toy-btn relative flex h-[42px] w-[42px] items-center justify-center rounded-2xl text-[11px] font-black shadow-lg ring-1 ring-slate-900/10 backdrop-blur ${
             showPrintCheck
               ? 'bg-[#FF4D00] text-white'
+              : supportsEnabled || manualSupports.length > 0
+              ? 'bg-cyan-600 text-white'
               : 'bg-white/95 text-slate-800'
           }`}
         >
           45°
+          {hasOverhangWarning && !showPrintCheck && (
+            <span
+              className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#FF4D00] text-[9px] font-black text-white shadow ring-2 ring-white"
+              aria-hidden="true"
+            >
+              !
+            </span>
+          )}
         </button>
 
         <button
@@ -981,48 +1051,103 @@ export const Viewport3D: React.FC = () => {
         </button>
       </div>
 
-      {/* Live Print Check Status Pill */}
-      {showPrintCheck && printReport && viewMode === '3d' && (
-        <div
-          className={`pointer-events-auto absolute bottom-10 left-1/2 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-2xl px-3 py-1.5 text-[11px] font-extrabold shadow-lg ring-1 backdrop-blur sm:bottom-3 ${
-            printReport.isFloating || printReport.supportLevel === 'recommended'
-              ? 'bg-orange-50/95 text-orange-950 ring-orange-300'
-              : printReport.supportLevel === 'light'
-              ? 'bg-amber-50/95 text-amber-950 ring-amber-300'
-              : 'bg-emerald-50/95 text-emerald-950 ring-emerald-300'
-          }`}
-        >
-          <span
-            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-              printReport.isFloating || printReport.supportLevel === 'recommended'
-                ? 'bg-[#FF4D00]'
-                : printReport.supportLevel === 'light'
-                ? 'bg-amber-500'
-                : 'bg-emerald-500'
-            }`}
-          />
-          <span className="truncate">
-            {printReport.isFloating
-              ? `Floating ${printReport.minY}mm above bed`
-              : printReport.supportLevel === 'none'
-              ? 'Support-Free! Ready to print'
-              : printReport.supportLevel === 'light'
-              ? `${printReport.overhangPct}% minor overhang • Supports Optional`
-              : `${printReport.overhangPct}% overhang >45° • ${
-                  printReport.needsBrim ? 'Supports + Brim' : 'Needs Supports'
-                }`}
-          </span>
-          {printReport.isFloating && (
-            <button
-              type="button"
-              onClick={requestAutoDrop}
-              className="shrink-0 rounded-lg bg-orange-600 px-2 py-0.5 text-[10px] font-black text-white"
+      {/* Live Print Check & Breakaway Supports Bar */}
+      {(showPrintCheck || supportsEnabled || manualSupports.length > 0 || supportPlacementMode) &&
+        printReport &&
+        viewMode === '3d' && (
+          <div className="pointer-events-auto absolute bottom-10 left-1/2 z-20 flex max-w-[calc(100%-20px)] -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-3">
+            {/* Compact Status Readout */}
+            <div
+              className={`flex items-center gap-2 rounded-2xl px-3 py-1 text-[10.5px] font-extrabold shadow-lg ring-1 backdrop-blur ${
+                printReport.isFloating || printReport.supportLevel === 'recommended'
+                  ? 'bg-orange-50/95 text-orange-950 ring-orange-300'
+                  : printReport.supportLevel === 'light'
+                  ? 'bg-amber-50/95 text-amber-950 ring-amber-300'
+                  : 'bg-emerald-50/95 text-emerald-950 ring-emerald-300'
+              }`}
             >
-              Drop
-            </button>
-          )}
-        </div>
-      )}
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  printReport.isFloating || printReport.supportLevel === 'recommended'
+                    ? 'bg-[#FF4D00]'
+                    : printReport.supportLevel === 'light'
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500'
+                }`}
+              />
+              <span className="truncate">
+                {supportPlacementMode
+                  ? 'Tap overhang to drop cyan support!'
+                  : printReport.isFloating
+                  ? `Floating ${printReport.minY}mm above bed`
+                  : printReport.supportLevel === 'none'
+                  ? 'Support-Free! Ready to print'
+                  : printReport.supportLevel === 'light'
+                  ? `${printReport.overhangPct}% minor overhang • Supports Optional`
+                  : `${printReport.overhangPct}% overhang >45° • ${
+                      printReport.needsBrim ? 'Supports + Brim' : 'Needs Supports'
+                    }`}
+              </span>
+              {printReport.isFloating && (
+                <button
+                  type="button"
+                  onClick={requestAutoDrop}
+                  className="shrink-0 rounded-lg bg-orange-600 px-2 py-0.5 text-[10px] font-black text-white"
+                >
+                  Drop
+                </button>
+              )}
+            </div>
+
+            {/* Interactive Breakaway Support Controls (distinct Cyan color!) */}
+            <div className="flex flex-wrap items-center justify-center gap-1 rounded-2xl bg-white/95 p-1 shadow-lg ring-1 ring-slate-900/10 backdrop-blur">
+              <button
+                type="button"
+                onClick={toggleSupportsEnabled}
+                className={`rounded-xl px-2.5 py-1 text-[10px] font-extrabold transition ${
+                  supportsEnabled
+                    ? 'bg-cyan-600 text-white shadow-sm'
+                    : 'bg-cyan-50 text-cyan-900 hover:bg-cyan-100'
+                }`}
+              >
+                {supportsEnabled ? 'Auto Supports ON' : '+ Auto Supports'}
+              </button>
+              {(supportsEnabled || manualSupports.length > 0) && (
+                <button
+                  type="button"
+                  onClick={toggleSupportsVisible}
+                  className={`rounded-xl px-2 py-1 text-[10px] font-extrabold transition ${
+                    showSupports
+                      ? 'bg-slate-800 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {showSupports ? 'Hide' : 'Show'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={toggleSupportPlacementMode}
+                className={`rounded-xl px-2 py-1 text-[10px] font-extrabold transition ${
+                  supportPlacementMode
+                    ? 'bg-amber-500 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {supportPlacementMode ? 'Done' : `+ Tap (${manualSupports.length})`}
+              </button>
+              {manualSupports.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearManualSupports}
+                  className="rounded-xl bg-rose-50 px-2 py-1 text-[10px] font-extrabold text-rose-700 hover:bg-rose-100"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
       {/* Live Layer Slice Slider (shown in 2D Layers mode whenever objects exist) */}
       {viewMode === '2d' && layerPlan.maxHeightMm > 0 && (

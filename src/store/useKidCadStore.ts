@@ -49,6 +49,7 @@ import {
   upsertCloudDesign,
 } from '../utils/cloudSync';
 import { buildWorldColoredParts } from '../utils/geometryBuilder';
+import { SupportPillarPoint } from '../utils/supportGenerator';
 
 const GALLERY_STORAGE_KEY = 'kidcad_studio_gallery_v1';
 const SETTINGS_STORAGE_KEY = 'kidcad_studio_settings_v1';
@@ -343,9 +344,20 @@ interface KidCadState {
   toggleFlexiWiggle: () => void;
   syncFlexiToScene: () => void;
 
-  // Printability Check overlay
+  // Printability Check & Breakaway Supports
   showPrintCheck: boolean;
   togglePrintCheck: () => void;
+  supportsEnabled: boolean;
+  showSupports: boolean;
+  supportPlacementMode: boolean;
+  includeSupportsInExport: boolean;
+  manualSupports: SupportPillarPoint[];
+  toggleSupportsEnabled: () => void;
+  toggleSupportsVisible: () => void;
+  toggleSupportPlacementMode: () => void;
+  addManualSupport: (x: number, y: number, z: number) => void;
+  clearManualSupports: () => void;
+  toggleIncludeSupportsInExport: () => void;
 
   // Animal Studio actions
   animalConfig: AnimalConfig;
@@ -409,6 +421,11 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   flexiConfig: JSON.parse(JSON.stringify(DEFAULT_FLEXI_CONFIG)) as FlexiConfig,
   flexiWiggle: false,
   showPrintCheck: false,
+  supportsEnabled: false,
+  showSupports: true,
+  supportPlacementMode: false,
+  includeSupportsInExport: true,
+  manualSupports: [],
   animalConfig: JSON.parse(JSON.stringify(DEFAULT_ANIMAL_CONFIG)) as AnimalConfig,
   activeAnimalSlot: 'body',
 
@@ -1629,6 +1646,64 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   togglePrintCheck: () => {
     if (get().soundEnabled) sfx.click();
     set((s) => ({ showPrintCheck: !s.showPrintCheck }));
+  },
+
+  toggleSupportsEnabled: () => {
+    if (get().soundEnabled) sfx.pop();
+    set((s) => {
+      const next = !s.supportsEnabled;
+      return {
+        supportsEnabled: next,
+        showSupports: next ? true : s.showSupports,
+        includeSupportsInExport: next ? true : s.includeSupportsInExport,
+      };
+    });
+  },
+
+  toggleSupportsVisible: () => {
+    if (get().soundEnabled) sfx.click();
+    set((s) => ({ showSupports: !s.showSupports }));
+  },
+
+  toggleSupportPlacementMode: () => {
+    if (get().soundEnabled) sfx.click();
+    set((s) => {
+      const next = !s.supportPlacementMode;
+      if (next) get().showToast('Tap any overhang on the model to drop a support pillar!');
+      return { supportPlacementMode: next, showSupports: true };
+    });
+  },
+
+  addManualSupport: (x, y, z) => {
+    if (y < 1.2) {
+      get().showToast('Tap higher up (above 1.2 mm) to add a support pillar.');
+      return;
+    }
+    if (get().soundEnabled) sfx.pop();
+    const pillar: SupportPillarPoint = {
+      id: genId('sup'),
+      x: Number(x.toFixed(2)),
+      y: Number(y.toFixed(2)),
+      z: Number(z.toFixed(2)),
+      radius: 1.35,
+      isManual: true,
+    };
+    set((s) => ({
+      manualSupports: [...s.manualSupports, pillar],
+      showSupports: true,
+      includeSupportsInExport: true,
+    }));
+  },
+
+  clearManualSupports: () => {
+    if (get().soundEnabled) sfx.click();
+    set({ manualSupports: [], supportPlacementMode: false });
+    get().showToast('Cleared custom supports.');
+  },
+
+  toggleIncludeSupportsInExport: () => {
+    if (get().soundEnabled) sfx.click();
+    set((s) => ({ includeSupportsInExport: !s.includeSupportsInExport }));
   },
 
   syncFlexiToScene: () => {
