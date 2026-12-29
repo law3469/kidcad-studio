@@ -376,7 +376,11 @@ export const HomeScreen: React.FC = () => {
                   onClick={s.onOpen}
                   className={`toy-btn flex h-[64px] items-center gap-2.5 rounded-2xl border-2 px-3 text-left shadow-sm transition hover:-translate-y-0.5 sm:h-[74px] sm:px-3.5 ${s.cardClass}`}
                 >
-                  <span className="shrink-0 text-2xl sm:text-3xl">{s.emoji}</span>
+                  <img
+                    src={`/icons/studios/${s.id}.webp`}
+                    alt={s.title}
+                    className="h-11 w-11 shrink-0 rounded-xl border border-slate-200/80 object-cover shadow-sm sm:h-12 sm:w-12"
+                  />
                   <div className="min-w-0">
                     <div className="truncate font-display text-sm font-bold leading-tight text-slate-900 sm:text-base">
                       {s.title}

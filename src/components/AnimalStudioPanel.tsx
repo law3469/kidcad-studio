@@ -50,6 +50,9 @@ export const AnimalStudioPanel: React.FC = () => {
   const applyAnimalRecipe = useKidCadStore((s) => s.applyAnimalRecipe);
   const randomizeAnimal = useKidCadStore((s) => s.randomizeAnimal);
   const setMode = useKidCadStore((s) => s.setMode);
+  const nozzleLimit = useKidCadStore((s) => s.nozzleLimit);
+  const colorMode = useKidCadStore((s) => s.colorMode);
+  const singleColorPet = nozzleLimit === 1 && colorMode === 'single';
 
   const [page, setPage] = useState<AnimalPage>('presets');
   const [category, setCategory] = useState<AnimalCategoryId>('pets');
@@ -138,14 +141,19 @@ export const AnimalStudioPanel: React.FC = () => {
                 key={r.id}
                 type="button"
                 onClick={() => applyAnimalRecipe(r.id)}
-                className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl px-1 text-[10px] font-extrabold transition ${
+                className={`toy-btn flex h-14 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[10px] font-extrabold transition ${
                   animal.recipeId === r.id
-                    ? 'bg-[#F77F00] text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+                    ? 'border-[#F77F00] bg-orange-50 text-[#C25E00] shadow-sm ring-2 ring-[#F77F00]/40'
+                    : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-orange-300'
                 }`}
               >
-                <span className="text-lg leading-none">{r.emoji}</span>
-                <span className="mt-0.5 truncate">{r.name}</span>
+                <img
+                  src={`/icons/pets/${r.id}.webp`}
+                  alt={r.name}
+                  className="h-9 w-9 rounded-lg object-cover"
+                  loading="lazy"
+                />
+                <span className="mt-0.5 truncate leading-none">{r.name}</span>
               </button>
             ))}
           </div>
@@ -391,33 +399,58 @@ export const AnimalStudioPanel: React.FC = () => {
       )}
 
       {page === 'color' && (
-        <>
-          <div className="grid grid-cols-6 gap-1">
-            {COLOR_SLOTS.map((slot) => (
-              <button
-                key={slot.id}
-                type="button"
-                onClick={() => setActiveAnimalSlot(slot.id)}
-                className={`flex h-7 items-center justify-center gap-1 rounded-lg text-[9.5px] font-extrabold transition ${
-                  activeAnimalSlot === slot.id
-                    ? 'bg-slate-800 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <span
-                  className="h-2.5 w-2.5 rounded-full border border-slate-400"
-                  style={{ backgroundColor: animal.colors[slot.id] }}
-                />
-                <span className="truncate">{slot.label}</span>
-              </button>
-            ))}
+        singleColorPet ? (
+          <div className="space-y-2">
+            <SwatchRow
+              label="Filament Color (1 Nozzle)"
+              selectedHex={animal.colors.body}
+              onPick={(hex) =>
+                updateAnimalConfig({
+                  colors: {
+                    body: hex.toUpperCase(),
+                    head: hex.toUpperCase(),
+                    accent: hex.toUpperCase(),
+                    tail: hex.toUpperCase(),
+                    eyes: hex.toUpperCase(),
+                    prop: hex.toUpperCase(),
+                  },
+                })
+              }
+            />
+            <div className="rounded-lg bg-sky-50 px-2.5 py-1.5 text-[10px] font-bold text-sky-900">
+              Single-nozzle preview! To paint 6 colors, switch to <strong>Parts</strong> or{' '}
+              <strong>2+ Nozzles</strong> in the top bar.
+            </div>
           </div>
-          <SwatchRow
-            label={COLOR_SLOTS.find((s) => s.id === activeAnimalSlot)?.label ?? 'Part'}
-            selectedHex={animal.colors[activeAnimalSlot]}
-            onPick={(hex) => setAnimalPartColor(activeAnimalSlot, hex)}
-          />
-        </>
+        ) : (
+          <>
+            <div className="grid grid-cols-6 gap-1">
+              {COLOR_SLOTS.map((slot) => (
+                <button
+                  key={slot.id}
+                  type="button"
+                  onClick={() => setActiveAnimalSlot(slot.id)}
+                  className={`flex h-7 items-center justify-center gap-1 rounded-lg text-[9.5px] font-extrabold transition ${
+                    activeAnimalSlot === slot.id
+                      ? 'bg-slate-800 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-slate-400"
+                    style={{ backgroundColor: animal.colors[slot.id] }}
+                  />
+                  <span className="truncate">{slot.label}</span>
+                </button>
+              ))}
+            </div>
+            <SwatchRow
+              label={COLOR_SLOTS.find((s) => s.id === activeAnimalSlot)?.label ?? 'Part'}
+              selectedHex={animal.colors[activeAnimalSlot]}
+              onPick={(hex) => setAnimalPartColor(activeAnimalSlot, hex)}
+            />
+          </>
+        )
       )}
     </PagedCardShell>
   );

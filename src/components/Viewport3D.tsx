@@ -152,6 +152,9 @@ const SceneObjectMesh: React.FC<{
   const setAnimalPartColor = useKidCadStore((s) => s.setAnimalPartColor);
   const flexiWiggle = useKidCadStore((s) => s.flexiWiggle);
   const activeColor = useKidCadStore((s) => s.activeColor);
+  const nozzleLimit = useKidCadStore((s) => s.nozzleLimit);
+  const colorMode = useKidCadStore((s) => s.colorMode);
+  const singleColorPet = nozzleLimit === 1 && colorMode === 'single';
 
   const groupRef = useRef<THREE.Group | null>(null);
 
@@ -355,7 +358,12 @@ const SceneObjectMesh: React.FC<{
           </React.Fragment>
         ))
       ) : obj.kind === 'animal' ? (
-        animalParts.map((part, idx) => (
+        animalParts.map((part, idx) => {
+          const displayColor = singleColorPet
+            ? obj.animal.colors.body
+            : part.color;
+          const isFaceDetail = part.slot === 'eyes';
+          return (
           <React.Fragment key={idx}>
             <mesh
               geometry={part.geometry}
@@ -364,14 +372,14 @@ const SceneObjectMesh: React.FC<{
               onPointerDown={(e) => {
                 if (mode === 'animal') {
                   e.stopPropagation();
-                  setAnimalPartColor(part.slot, activeColor);
+                  setAnimalPartColor(singleColorPet ? 'body' : part.slot, activeColor);
                 }
               }}
             >
               <meshStandardMaterial
-                color={part.color}
-                roughness={0.34}
-                metalness={0.04}
+                color={displayColor}
+                roughness={singleColorPet ? (isFaceDetail ? 0.72 : 0.56) : 0.38}
+                metalness={0.03}
                 emissive={emissiveColor}
                 emissiveIntensity={emissiveIntensity}
                 clippingPlanes={clippingPlanes}
@@ -386,7 +394,8 @@ const SceneObjectMesh: React.FC<{
               </lineSegments>
             )}
           </React.Fragment>
-        ))
+          );
+        })
       ) : obj.kind === 'sketch' || obj.kind === 'bead' ? (
         (obj.kind === 'bead' ? beadParts : sketchParts).map((part, idx) => (
           <React.Fragment key={idx}>

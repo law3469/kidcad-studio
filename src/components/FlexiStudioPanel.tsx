@@ -111,14 +111,19 @@ export const FlexiStudioPanel: React.FC<{ compact?: boolean }> = () => {
                 key={c.id}
                 type="button"
                 onClick={() => selectFlexiCreature(c.id)}
-                className={`toy-btn flex h-12 flex-col items-center justify-center rounded-xl text-[9.5px] font-extrabold ${
+                className={`toy-btn flex h-14 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[9.5px] font-extrabold transition ${
                   flexi.creature === c.id
-                    ? 'bg-[#2A9D8F] text-white shadow-sm'
-                    : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                    ? 'border-[#2A9D8F] bg-emerald-50 text-emerald-900 shadow-sm ring-2 ring-[#2A9D8F]/40'
+                    : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-emerald-300'
                 }`}
               >
-                <span className="text-lg leading-none">{c.emoji}</span>
-                <span className="mt-0.5">{c.label}</span>
+                <img
+                  src={`/icons/flexi/${c.id}.webp`}
+                  alt={c.label}
+                  className="h-9 w-9 rounded-lg object-cover"
+                  loading="lazy"
+                />
+                <span className="mt-0.5 truncate leading-none">{c.label}</span>
               </button>
             ))}
           </div>
