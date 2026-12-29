@@ -839,6 +839,7 @@ const OverhangOverlay: React.FC = () => {
 const SupportsOverlay: React.FC = () => {
   const supportsEnabled = useKidCadStore((s) => s.supportsEnabled);
   const showSupports = useKidCadStore((s) => s.showSupports);
+  const supportStyle = useKidCadStore((s) => s.supportStyle);
   const manualSupports = useKidCadStore((s) => s.manualSupports);
   const objects = useKidCadStore((s) => s.objects);
   const bedId = useKidCadStore((s) => s.bedId);
@@ -849,8 +850,8 @@ const SupportsOverlay: React.FC = () => {
       return null;
     }
     const autoPts = supportsEnabled ? generateAutoSupportPoints(objects, bed) : [];
-    return buildSupportsGeometry([...autoPts, ...manualSupports]);
-  }, [showSupports, supportsEnabled, manualSupports, objects, bed]);
+    return buildSupportsGeometry([...autoPts, ...manualSupports], supportStyle);
+  }, [showSupports, supportsEnabled, supportStyle, manualSupports, objects, bed]);
 
   useEffect(() => {
     return () => {
@@ -886,6 +887,8 @@ export const Viewport3D: React.FC = () => {
   const togglePrintCheck = useKidCadStore((s) => s.togglePrintCheck);
   const supportsEnabled = useKidCadStore((s) => s.supportsEnabled);
   const showSupports = useKidCadStore((s) => s.showSupports);
+  const supportStyle = useKidCadStore((s) => s.supportStyle);
+  const setSupportStyle = useKidCadStore((s) => s.setSupportStyle);
   const supportPlacementMode = useKidCadStore((s) => s.supportPlacementMode);
   const manualSupports = useKidCadStore((s) => s.manualSupports);
   const toggleSupportsEnabled = useKidCadStore((s) => s.toggleSupportsEnabled);
@@ -1113,17 +1116,43 @@ export const Viewport3D: React.FC = () => {
                 {supportsEnabled ? 'Auto Supports ON' : '+ Auto Supports'}
               </button>
               {(supportsEnabled || manualSupports.length > 0) && (
-                <button
-                  type="button"
-                  onClick={toggleSupportsVisible}
-                  className={`rounded-xl px-2 py-1 text-[10px] font-extrabold transition ${
-                    showSupports
-                      ? 'bg-slate-800 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {showSupports ? 'Hide' : 'Show'}
-                </button>
+                <>
+                  <div className="flex items-center rounded-xl bg-slate-100 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setSupportStyle('pillar')}
+                      className={`rounded-lg px-2 py-0.5 text-[10px] font-extrabold transition ${
+                        supportStyle === 'pillar'
+                          ? 'bg-cyan-600 text-white shadow-sm'
+                          : 'text-slate-600 hover:bg-white'
+                      }`}
+                    >
+                      Pillar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSupportStyle('tree')}
+                      className={`rounded-lg px-2 py-0.5 text-[10px] font-extrabold transition ${
+                        supportStyle === 'tree'
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'text-slate-600 hover:bg-white'
+                      }`}
+                    >
+                      Tree
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleSupportsVisible}
+                    className={`rounded-xl px-2 py-1 text-[10px] font-extrabold transition ${
+                      showSupports
+                        ? 'bg-slate-800 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {showSupports ? 'Hide' : 'Show'}
+                  </button>
+                </>
               )}
               <button
                 type="button"

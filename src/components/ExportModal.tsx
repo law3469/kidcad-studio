@@ -37,6 +37,7 @@ export const ExportModal: React.FC = () => {
   const soundEnabled = useKidCadStore((s) => s.soundEnabled);
   const showToast = useKidCadStore((s) => s.showToast);
   const supportsEnabled = useKidCadStore((s) => s.supportsEnabled);
+  const supportStyle = useKidCadStore((s) => s.supportStyle);
   const manualSupports = useKidCadStore((s) => s.manualSupports);
   const includeSupportsInExport = useKidCadStore((s) => s.includeSupportsInExport);
   const toggleIncludeSupportsInExport = useKidCadStore((s) => s.toggleIncludeSupportsInExport);
@@ -68,7 +69,7 @@ export const ExportModal: React.FC = () => {
 
   const buildActiveSupportsGeo = () =>
     includeSupportsInExport && supportPoints.length > 0
-      ? buildSupportsGeometry(supportPoints)
+      ? buildSupportsGeometry(supportPoints, supportStyle)
       : null;
 
   const handleExportSTL = () => {
@@ -262,7 +263,8 @@ export const ExportModal: React.FC = () => {
                   className="h-4 w-4 accent-cyan-600"
                 />
                 <span>
-                  Include Breakaway Supports ({supportPoints.length} cyan pillars)
+                  Include {supportStyle === 'tree' ? 'Tree' : 'Pillar'} Supports (
+                  {supportPoints.length} cyan {supportStyle === 'tree' ? 'branches' : 'pillars'})
                 </span>
               </label>
             )}

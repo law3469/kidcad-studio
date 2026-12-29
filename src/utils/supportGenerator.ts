@@ -149,17 +149,73 @@ export function generateAutoSupportPoints(
     }));
 }
 
+export type SupportStyle = 'pillar' | 'tree';
+
 /**
- * Merges auto and manual support pillar points into one single BufferGeometry
+ * Generates a single organic Tree/Branch support curving outward from a sturdy
+ * bed-anchored trunk (kept within ~35–40° lean so the branch itself prints cleanly!)
+ * up to a tapered breakaway tip 0.25 mm below targetY.
+ */
+function buildTreeBranch(
+  x: number,
+  targetY: number,
+  z: number,
+  shaftR = 1.35
+): THREE.BufferGeometry | null {
+  const topY = targetY - BREAKAWAY_GAP_MM;
+  if (topY < 1.2) return null;
+
+  // Radial direction away from center (0, 0) so trunks anchor outside model footprint
+  const dist = Math.hypot(x, z);
+  const dx = dist > 0.5 ? x / dist : 1;
+  const dz = dist > 0.5 ? z / dist : 0;
+
+  // Keep lean angle safely <= ~36° so the tree branch prints support-free
+  const lean = Math.min(7.5, Math.max(1.2, topY * 0.52));
+  const baseX = x + dx * lean;
+  const baseZ = z + dz * lean;
+
+  const parts: THREE.BufferGeometry[] = [];
+  const footH = Math.min(0.9, topY * 0.25);
+  const foot = new THREE.CylinderGeometry(shaftR * 1.5, shaftR * 2.1, footH, 12);
+  foot.translate(baseX, footH / 2, baseZ);
+  parts.push(norm(foot));
+
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(baseX, footH * 0.6, baseZ),
+    new THREE.Vector3(baseX - dx * (lean * 0.28), topY * 0.45, baseZ - dz * (lean * 0.28)),
+    new THREE.Vector3(x + dx * (lean * 0.14), topY * 0.82, z + dz * (lean * 0.14)),
+    new THREE.Vector3(x, Math.max(footH + 0.2, topY - 0.55), z),
+  ]);
+  const branch = new THREE.TubeGeometry(curve, 12, Math.max(0.9, shaftR * 0.88), 10, false);
+  parts.push(norm(branch));
+
+  // Tapered breakaway contact tip stopping 0.25 mm below overhang
+  const tipH = Math.min(1.1, Math.max(0.45, topY * 0.22));
+  const tip = new THREE.CylinderGeometry(0.5, Math.max(0.9, shaftR * 0.88), tipH, 10);
+  tip.translate(x, topY - tipH / 2, z);
+  parts.push(norm(tip));
+
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  return merged ?? null;
+}
+
+/**
+ * Merges auto and manual support points into one single BufferGeometry
  * ready for Viewport3D rendering and STL/OBJ/3MF export.
  */
 export function buildSupportsGeometry(
-  points: SupportPillarPoint[]
+  points: SupportPillarPoint[],
+  style: SupportStyle = 'pillar'
 ): THREE.BufferGeometry | null {
   if (points.length === 0) return null;
   const geos: THREE.BufferGeometry[] = [];
   for (const p of points) {
-    const g = buildSinglePillar(p.x, p.y, p.z, p.radius ?? 1.35);
+    const g =
+      style === 'tree'
+        ? buildTreeBranch(p.x, p.y, p.z, p.radius ?? 1.35)
+        : buildSinglePillar(p.x, p.y, p.z, p.radius ?? 1.35);
     if (g) geos.push(g);
   }
   if (geos.length === 0) return null;

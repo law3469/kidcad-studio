@@ -49,7 +49,7 @@ import {
   upsertCloudDesign,
 } from '../utils/cloudSync';
 import { buildWorldColoredParts } from '../utils/geometryBuilder';
-import { SupportPillarPoint } from '../utils/supportGenerator';
+import { SupportPillarPoint, SupportStyle } from '../utils/supportGenerator';
 
 const GALLERY_STORAGE_KEY = 'kidcad_studio_gallery_v1';
 const SETTINGS_STORAGE_KEY = 'kidcad_studio_settings_v1';
@@ -352,9 +352,11 @@ interface KidCadState {
   supportPlacementMode: boolean;
   includeSupportsInExport: boolean;
   manualSupports: SupportPillarPoint[];
+  supportStyle: SupportStyle;
   toggleSupportsEnabled: () => void;
   toggleSupportsVisible: () => void;
   toggleSupportPlacementMode: () => void;
+  setSupportStyle: (style: SupportStyle) => void;
   addManualSupport: (x: number, y: number, z: number) => void;
   clearManualSupports: () => void;
   toggleIncludeSupportsInExport: () => void;
@@ -426,6 +428,7 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
   supportPlacementMode: false,
   includeSupportsInExport: true,
   manualSupports: [],
+  supportStyle: 'pillar',
   animalConfig: JSON.parse(JSON.stringify(DEFAULT_ANIMAL_CONFIG)) as AnimalConfig,
   activeAnimalSlot: 'body',
 
@@ -1672,6 +1675,14 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
       if (next) get().showToast('Tap any overhang on the model to drop a support pillar!');
       return { supportPlacementMode: next, showSupports: true };
     });
+  },
+
+  setSupportStyle: (supportStyle) => {
+    if (get().soundEnabled) sfx.click();
+    set({ supportStyle, showSupports: true });
+    get().showToast(
+      supportStyle === 'tree' ? 'Tree branch supports active!' : 'Straight pillar supports active!'
+    );
   },
 
   addManualSupport: (x, y, z) => {
