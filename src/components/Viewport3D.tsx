@@ -971,7 +971,7 @@ export const Viewport3D: React.FC = () => {
           title="Undo"
           className="toy-btn flex h-[42px] w-[42px] items-center justify-center rounded-2xl bg-white/95 text-slate-700 shadow-lg ring-1 ring-slate-900/10 backdrop-blur disabled:opacity-40"
         >
-          <Undo2 className="h-4.5 w-4.5" />
+          <Undo2 className="h-[18px] w-[18px]" />
         </button>
       </div>
 

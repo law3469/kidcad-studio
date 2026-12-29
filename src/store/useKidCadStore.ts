@@ -1830,7 +1830,14 @@ export const useKidCadStore = create<KidCadState>((set, get) => ({
     }
   },
 
-  getUsedColors: () => getUsedColorsFromObjects(get().objects),
+  getUsedColors: () => {
+    const { objects, nozzleLimit, colorMode } = get();
+    if (nozzleLimit === 1 && colorMode === 'single' && objects.length > 0 && objects.every((o) => o.kind === 'animal')) {
+      const first = objects[0];
+      if (first.kind === 'animal') return [first.animal.colors.body.toUpperCase()];
+    }
+    return getUsedColorsFromObjects(objects);
+  },
 
   canUseColor: (hex) => {
     const { colorMode, nozzleLimit } = get();

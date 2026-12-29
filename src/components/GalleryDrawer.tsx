@@ -44,6 +44,7 @@ export const GalleryDrawer: React.FC = () => {
           <button
             type="button"
             onClick={() => setOpen(false)}
+            aria-label="Close gallery"
             className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 hover:bg-slate-200"
           >
             <X className="h-5 w-5" />
@@ -118,7 +119,8 @@ export const GalleryDrawer: React.FC = () => {
                           {item.title}
                         </div>
                         <div className="text-[10px] font-bold text-slate-400">
-                          {bed?.shortName ?? 'Bed'} • {item.objects.length} parts
+                          {bed?.shortName ?? 'Bed'} • {item.objects.length}{' '}
+                          {item.objects.length === 1 ? 'part' : 'parts'}
                         </div>
                       </div>
                     </button>

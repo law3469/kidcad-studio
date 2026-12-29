@@ -72,11 +72,14 @@ export const HomeScreen: React.FC = () => {
         id: 'animal',
         emoji: '🐶',
         title: 'Pets & Dinos',
-        subtitle: 'Dogs, cats, dinos & tag',
+        subtitle: 'Dogs, cats & dinos',
         cardClass:
           'border-orange-200 bg-gradient-to-br from-orange-50 to-white hover:border-[#F77F00]',
         subClass: 'text-orange-800',
-        onOpen: () => setMode('animal'),
+        onOpen: () => {
+          useKidCadStore.setState({ objects: [], selectedIds: [] });
+          setMode('animal');
+        },
       },
       {
         id: 'flexi',

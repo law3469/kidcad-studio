@@ -376,7 +376,7 @@ export const ExportModal: React.FC = () => {
             type="button"
             disabled={busy !== null}
             onClick={handleExportOBJ}
-            className="toy-btn flex h-13 items-center justify-between rounded-2xl bg-[#2B7DE9] px-4 py-3 text-white shadow-toy hover:bg-sky-600 disabled:opacity-50"
+            className="toy-btn flex h-[52px] items-center justify-between rounded-2xl bg-[#2B7DE9] px-4 py-3 text-white shadow-toy hover:bg-sky-600 disabled:opacity-50"
           >
             <div className="flex items-center gap-3 text-left">
               <Box className="h-5 w-5" />

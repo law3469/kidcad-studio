@@ -263,7 +263,7 @@ export const PalStudioPanel: React.FC<{ compact?: boolean }> = () => {
           </div>
 
           <SwatchRow
-            label={`${activePalSlot} Color`}
+            label={`${activePalSlot.charAt(0).toUpperCase()}${activePalSlot.slice(1)} Color`}
             selectedHex={pal.colors[activePalSlot]}
             onPick={(hex) => setPalPartColor(activePalSlot, hex)}
           />

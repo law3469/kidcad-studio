@@ -185,7 +185,7 @@ export const AnimalStudioPanel: React.FC = () => {
                 <img
                   src={CATEGORY_ICON[c.id]}
                   alt={c.label}
-                  className="h-4.5 w-4.5 rounded-md object-cover"
+                  className="h-4 w-4 shrink-0 rounded object-cover"
                 />
                 <span className="truncate">{c.label}</span>
               </button>
@@ -268,7 +268,7 @@ export const AnimalStudioPanel: React.FC = () => {
                   <img
                     src={HEAD_ICON[h.id]}
                     alt={h.label}
-                    className="h-6.5 w-6.5 rounded-md object-cover"
+                    className="h-6 w-6 shrink-0 rounded-md object-cover"
                     loading="lazy"
                   />
                   <span className="mt-0.5 truncate leading-none">{h.label}</span>
@@ -374,7 +374,7 @@ export const AnimalStudioPanel: React.FC = () => {
                 key={p.id}
                 type="button"
                 onClick={() => updateAnimalConfig({ pose: p.id })}
-                className={`toy-btn flex h-13 flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[10px] font-extrabold transition ${
+                className={`toy-btn flex h-[52px] flex-col items-center justify-center overflow-hidden rounded-xl border p-0.5 text-[10px] font-extrabold transition ${
                   animal.pose === p.id
                     ? 'border-[#F77F00] bg-orange-50 text-[#C25E00] shadow-sm ring-1 ring-[#F77F00]/40'
                     : 'border-slate-200 bg-[#FFF9F0] text-slate-800 hover:border-orange-300'

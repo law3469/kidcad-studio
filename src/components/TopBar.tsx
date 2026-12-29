@@ -72,7 +72,7 @@ export const TopBar: React.FC = () => {
           className="toy-btn flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-br from-[#2B7DE9] to-[#7B2CBF] px-2.5 text-white shadow-toy sm:px-3"
           title="Back to My Designs & Home"
         >
-          <Box className="h-4.5 w-4.5 shrink-0" />
+          <Box className="h-[18px] w-[18px] shrink-0" />
           <span className="hidden font-display text-base font-bold tracking-tight sm:inline">
             KidCAD
           </span>
@@ -306,7 +306,7 @@ export const TopBar: React.FC = () => {
           title="My Creations Gallery"
           className="toy-btn relative flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-900 shadow-toy hover:bg-amber-200 sm:w-auto sm:gap-1.5 sm:px-3"
         >
-          <FolderHeart className="h-4.5 w-4.5 shrink-0" />
+          <FolderHeart className="h-[18px] w-[18px] shrink-0" />
           <span className="hidden lg:inline text-xs font-extrabold">Gallery</span>
           {gallery.length > 0 && (
             <span className="absolute -right-1 -top-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-black leading-none text-white sm:static sm:px-1.5">

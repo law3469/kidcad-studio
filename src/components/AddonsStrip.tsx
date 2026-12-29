@@ -30,7 +30,7 @@ export const AddonsStrip: React.FC = () => {
             key={a.kind}
             type="button"
             onClick={() => addAddonPart(a.kind, a.label)}
-            className="toy-btn flex h-13 flex-col items-center justify-center overflow-hidden rounded-xl bg-[#FFF9F0] p-0.5 text-[10px] font-extrabold text-slate-800 shadow-sm ring-1 ring-amber-200/80 hover:bg-amber-100"
+            className="toy-btn flex h-[52px] flex-col items-center justify-center overflow-hidden rounded-xl bg-[#FFF9F0] p-0.5 text-[10px] font-extrabold text-slate-800 shadow-sm ring-1 ring-amber-200/80 hover:bg-amber-100"
           >
             {a.img ? (
               <img src={a.img} alt={a.label} className="h-8 w-8 rounded-lg object-cover" loading="lazy" />
